@@ -8,6 +8,9 @@
 /.cache/
 /reports/alternative_deployment/
 /artifacts/model_only*.json
+/artifacts/release-v*/
+/reports/publication_readiness.json
+/reports/automatic_deployment/
 /data/publication/
 /reports/deployment_baseline.json
 /reports/deployment_validation.json

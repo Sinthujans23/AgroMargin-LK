@@ -117,10 +117,14 @@ try:
         if settings.get('official_source_use_confirmed') is not True:
             raise ValueError('Official-source public processing/display permission is not confirmed; use session upload mode.')
         service = load_official_service(settings)
+    elif dataset_mode == 'release':
+        from src.deployment.bootstrap import require_release_permission
+        require_release_permission(settings)
+        service = load_service()
     elif dataset_mode == 'local':
         service = load_service()
     else:
-        raise ValueError('dataset_mode must be upload, dcs or local')
+        raise ValueError('dataset_mode must be release, upload, dcs or local')
 
 except Exception as error:
 

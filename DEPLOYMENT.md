@@ -1,5 +1,70 @@
 # Streamlit Community Cloud deployment
 
+## Automatic production preparation for v1.0.0
+
+The intended public architecture is **Streamlit Community Cloud + one GitHub Release ZIP**. `dataset_mode = "release"` loads the frozen CSV, three existing trained models, calibration and dashboard resources automatically. Visitors then select vegetables without uploading files. There is no DCS startup dependency, paid host, training job, MLflow server or additional service. The original `local`, optional `dcs` and session `upload` modes remain available.
+
+**Current status: technically verified on Linux; publication blocked by unresolved rights.** No `v1.0.0` public release was found by the GitHub API on 2 December 2026 (HTTP 404). No release asset was uploaded by this task. The URLs below are planned exact names, not working download claims. Keep permission false until the applicable dataset redistribution, trained-model distribution and public app display/forecast rights are actually established. See [DATA_REUSE_EVIDENCE.md](DATA_REUSE_EVIDENCE.md) and [MODEL_ARTIFACTS.md](MODEL_ARTIFACTS.md).
+
+### Final files and preparation
+
+[release/v1.0.0.json](release/v1.0.0.json) is the versioned release configuration; [release/v1.0.0.md](release/v1.0.0.md) contains prepared release notes. Prepare the exact local upload set without regenerating experiment metadata, model manifests, models or data:
+
+```powershell
+.\.venv\Scripts\python.exe src/deployment/prepare_publication.py
+```
+
+This verifies the 13 original research artifact hashes, every available deployment resource and all 23 existing production ZIP members. It copies the frozen CSV byte for byte to `data/publication/vegetable_retail_prices_2017_2026.csv`. The **935,327-byte** `production_bundle_cloud.zip` already matches the latest manifest and SHA-256 `17d4dc5280ca97ddfa796c0188c9034a2ab847877a8d1f0b0ec62972856a92aa`, so it is **reused without rebuilding**. Staged assets are local and ignored under `artifacts/release-v1.0.0/`:
+
+1. `production_bundle_cloud.zip` — automatic app input, including its correctly named internal CSV.
+2. `vegetable_retail_prices_2017_2026.csv` — standalone publication copy, not a second app download.
+3. `DATASET_CARD.md` — attribution, schema, coverage, quality and rights status.
+4. `deployment_manifest.json` — exact per-file contract.
+5. `release_manifest.json` — actual staged asset hashes and source revision/dirty status.
+6. `SHA256SUMS.txt` — SHA-256 for the other five assets.
+
+The local `release_request.json` is a prepared GitHub API request with `draft = true` and the exact preparation commit. It is not one of the six release assets and is never sent automatically. A draft does not authorize uploading uncleared dataset/model binaries. The adjacent publication CSV JSON and `reports/publication_readiness.json` record local checks, not permission. Once the final source is committed, rerun preparation so the request targets that exact revision. Run `sha256sum -c SHA256SUMS.txt` on Linux in the staging directory before upload. Do not run the older `prepare_release.py` merely to recheck this frozen release: that older preparation path regenerates metadata.
+
+### Remaining publication and Cloud steps
+
+1. Establish and record applicable rights in the evidence documents, including scope, attribution/notice obligations and any conditions. Update the dataset card, release notes and release configuration with the actual outcome; do not replace an unresolved status with a deadline-based assumption. A library's software license is not a dataset/model grant.
+2. Commit/push those evidence and notice updates on `feature/cloud-deployment`; rerun `prepare_publication.py` and tests. Do not modify frozen models, CSV or evaluation results. If a required notice would change a hashed runtime resource, prepare a deliberately reviewed new manifest/bundle instead of silently changing this archive's hash.
+3. In GitHub **Releases → Draft a new release**, create tag `v1.0.0` targeting the exact commit in the prepared `release_request.json`. Use title **AgroMargin-LK v1.0.0** and the reviewed `release/v1.0.0.md` notes. Attach the six staged assets above, verify their names/checksums and publish. Do not attach raw datasets, feature/split files, MLflow stores or older ZIPs. GitHub Releases is sufficient and free for these small assets; see [official release quotas](https://docs.github.com/en/repositories/releasing-projects-on-github/about-releases).
+4. Download the **published** production ZIP from its actual asset link and verify the exact SHA-256 again before configuring Cloud. Expected names, only after publication:
+
+   ```text
+   https://github.com/Sinthujans23/AgroMargin-LK/releases/download/v1.0.0/production_bundle_cloud.zip
+   https://github.com/Sinthujans23/AgroMargin-LK/releases/download/v1.0.0/vegetable_retail_prices_2017_2026.csv
+   ```
+
+5. Keep the existing Community Cloud target: repository `Sinthujans23/AgroMargin-LK`, branch `feature/cloud-deployment`, main file `dashboard/app.py`, **Python 3.13**, root `requirements.txt`. Replace the single `[deployment]` secrets section with the exact configuration below. Only after steps 1–4 succeed, change its boolean to the TOML boolean `true`:
+
+   ```toml
+   [deployment]
+   dataset_mode = "release"
+   public_data_permission_confirmed = false # true ONLY after rights and publication are verified
+   artifact_url = "https://github.com/Sinthujans23/AgroMargin-LK/releases/download/v1.0.0/production_bundle_cloud.zip"
+   artifact_sha256 = "17d4dc5280ca97ddfa796c0188c9034a2ab847877a8d1f0b0ec62972856a92aa"
+   official_source_use_confirmed = false
+   model_artifact_use_confirmed = false
+   ```
+
+   `public_data_permission_confirmed` is the existing full-bundle gate and must cover dataset/model delivery and public use together; the other two flags apply to the separate DCS/model-only delivery path and stay false here. A public GitHub Release requires no `artifact_token`. Keep real secrets out of Git. The safe current template is [.streamlit/secrets.release.example.toml](.streamlit/secrets.release.example.toml).
+6. Save secrets and reboot. On first valid startup, the app downloads the ZIP over HTTPS, verifies its transport hash and all member hashes before installing anything, then checks production dependencies before trusted model loading. Later sessions reuse verified installed files and cached inference; release permission is rechecked before using a warm app cache. Verify **Overview, Price Forecasting, Price Risk Analysis, Explainable AI, Vegetable Comparison, Model Performance, Data & MLOps and About**, and all 24 vegetable forecasts. There should be no upload form on successful release startup. Forecasts remain for `2026-10-W1` from the frozen `2026-09-W4` snapshot.
+7. Upload mode remains an optional authorized fallback: set `dataset_mode = "upload"` and keep all permission flags false, then supply the original CSV and trusted model-only ZIP. A release startup failure also exposes that session upload form. It does not turn an unapproved release into public forecasting.
+
+### Automatic-loading verification
+
+```powershell
+.\.venv\Scripts\python.exe -m pytest -q
+# Existing isolated Linux production environment (WSL):
+wsl -d kali-linux -- /mnt/c/Users/ASUS/Desktop/AgroMargin-LK/.venv-linux-production/bin/python3 /mnt/c/Users/ASUS/Desktop/AgroMargin-LK/src/deployment/automatic_smoke.py
+```
+
+The Linux smoke uses a fresh source-only checkout and a loopback HTTPS fixture with certificate verification, serving only the original trusted ZIP. It exercises the real downloader, one successful download, member validation/install, all eight pages, all 24 forecasts, a second no-upload session, warm-cache permission revocation and upload fallback. Its test-only authorization does not assert a public grant or change Cloud secrets. Original source model/data/evaluation hashes stay unchanged. Evidence is local under `reports/automatic_deployment/result.json`; the actual public Cloud instance has not been independently verified.
+
+The final suite passes **98 tests**, retaining all 90 previous automated tests plus eight release/copy/permission regressions. The earlier 90-test verification results below remain historical evidence of the upload implementation. Pytest discovery is restricted to the project's `tests/` directory so concurrent isolated smoke checkouts under `reports/` are not collected as duplicate tests.
+
 ## Recommended assignment demonstration: no artifact host needed
 
 The app now supports a **working upload-based demonstration**, separate from automatic public forecasting. When a clean checkout has no embedded CSV and no confirmed legacy public-delivery setting, it opens the upload screen instead of stopping at the old permission error. All eight original pages are available after validated inputs. No trained model is retrained and the dashboard theme/layout is retained.

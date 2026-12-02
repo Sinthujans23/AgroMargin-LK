@@ -140,3 +140,56 @@ def test_upload_session_is_not_a_shared_resource():
     second.run()
     assert not second.exception and not second.error and not second.sidebar.radio
     assert '_demo_service' not in second.session_state
+
+
+@pytest.mark.parametrize('flag', [False, None, 'true', 1])
+def test_release_permission_is_checked_independently_of_installed_files(flag):
+    from src.deployment.bootstrap import require_release_permission
+    with pytest.raises(ValueError, match='permission'):
+        require_release_permission({'public_data_permission_confirmed': flag})
+
+
+def test_publication_copy_preserves_exact_bytes(tmp_path):
+    from src.deployment.prepare_publication import copy_identical
+    source = tmp_path/'source.csv'; source.write_bytes(b'original\r\nbytes\r\n')
+    destination = tmp_path/'publication/candidate.csv'
+    assert copy_identical(source, destination) == hashlib.sha256(source.read_bytes()).hexdigest()
+    assert destination.read_bytes() == source.read_bytes()
+    assert copy_identical(source, destination) == hashlib.sha256(source.read_bytes()).hexdigest()
+
+
+def test_publication_copy_refuses_replacing_different_data(tmp_path):
+    from src.deployment.prepare_publication import copy_identical
+    source, destination = tmp_path/'source.csv', tmp_path/'candidate.csv'
+    source.write_bytes(b'original'); destination.write_bytes(b'different')
+    with pytest.raises(ValueError, match='refusing to overwrite'):
+        copy_identical(source, destination)
+    assert source.read_bytes() == b'original' and destination.read_bytes() == b'different'
+
+
+def test_v1_release_configuration_does_not_claim_publication():
+    config = json.loads((ROOT/'release/v1.0.0.json').read_text())
+    assert config['tag_name'] == 'v1.0.0' and config['target_branch'] == 'feature/cloud-deployment'
+    assert config['automatic_publication_enabled'] is False
+    assert config['expected_bundle_url_after_publication'].endswith('/v1.0.0/production_bundle_cloud.zip')
+    assert 'NOT PUBLISHED' in config['publication_status']
+    entries = {e['path']: e for e in json.loads((ROOT/'artifacts/deployment_manifest.json').read_text())['files']}
+    assert config['dataset_sha256'] == entries['data/processed/vegetables_2017_2026.csv']['sha256']
+
+
+@pytest.mark.integration
+def test_release_permission_revocation_blocks_cached_service():
+    from streamlit.testing.v1 import AppTest
+    import streamlit as st
+    st.cache_resource.clear()
+    # Authorized local test fixture only; no public instance/rights assertion.
+    app = AppTest.from_file(str(ROOT/'dashboard/app.py'), default_timeout=180)
+    app.secrets['deployment'] = {'dataset_mode': 'release', 'public_data_permission_confirmed': True}
+    app.run()
+    assert not app.exception and not app.error and app.sidebar.radio
+    app.secrets['deployment']['public_data_permission_confirmed'] = False
+    app.run()
+    assert not app.exception and not app.sidebar.radio
+    assert any('permission' in error.value for error in app.error)
+    assert len(app.get('file_uploader')) == 2
+    st.cache_resource.clear()

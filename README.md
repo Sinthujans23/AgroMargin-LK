@@ -102,14 +102,17 @@ GitHub Actions separates independent tests, Linux production installation/clean-
 
 ## Public deployment preparation
 
+The automatic production path is now prepared as **Community Cloud + GitHub Releases v1.0.0**, using `dataset_mode = "release"`. One verified ZIP supplies the frozen CSV and all trained inference models, so visitors can select a vegetable directly. The existing 935,327-byte archive matches the latest manifest and is reused without rebuilding. [Release configuration](release/v1.0.0.json), [prepared notes](release/v1.0.0.md) and [exact automatic Cloud secrets](.streamlit/secrets.release.example.toml) are committed. Prepare the local CSV/card/checksum/upload set with `python src/deployment/prepare_publication.py`; this never uploads or regenerates trained models, evaluation results or release metadata.
+
+**Publication remains blocked by unresolved applicable rights.** No `v1.0.0` public release was found during the current GitHub API check. The prepared URL is not a published download, and the safe secrets leave permission false. [DEPLOYMENT.md](DEPLOYMENT.md) gives the exact remaining rights, release and Cloud steps. Automatic startup has been verified in an isolated Linux checkout using real private HTTPS delivery, all eight pages, all 24 forecasts, cache reuse and permission revocation; this does not claim that the public Cloud instance was verified.
+
 The simplest current assignment demonstration is **session upload mode**, requiring no artifact host or claimed public data permission. Set `[deployment] dataset_mode = "upload"` in Streamlit secrets, then upload the original frozen CSV and `artifacts/model_only_bundle.zip` (241,936 bytes) through the app. All eight pages use session-held, checksum-verified inputs and a session-only forecast cache. This is an upload-based demonstration, not automatic public forecasting. See [DEPLOYMENT.md](DEPLOYMENT.md) for exact steps and [MODEL_ARTIFACTS.md](MODEL_ARTIFACTS.md) for model-publication scope.
 
 An optional permission-gated DCS mode now reconstructs the dataset using the existing extraction/preprocessing scripts, verifies both source and frozen CSV hashes, and caches the verified result. It remains off until applicable public source-use rights are confirmed. Models are delivered independently through a four-file ZIP or user upload. Model-only publication is not automatically declared cleared.
 
 ```powershell
-.\.venv\Scripts\python.exe src/deployment/prepare_release.py
-.\.venv\Scripts\python.exe src/mlops/deployment_readiness.py
-.\.venv\Scripts\python.exe src/mlops/prepare_deployment.py --output artifacts/production_bundle.zip
+.\.venv\Scripts\python.exe src/deployment/prepare_publication.py
+.\.venv\Scripts\python.exe -m pytest -q
 ```
 
 The production core totals **3,649,666 bytes**. The dashboard bundle excludes Random Forest, original training models, feature splits and local databases. Preparation creates a local-only publication CSV and checksum metadata; it does not upload anything. The app supports HTTPS artifact delivery only after an explicit permission gate, with archive and per-file integrity checks. Credentials belong in platform secrets.

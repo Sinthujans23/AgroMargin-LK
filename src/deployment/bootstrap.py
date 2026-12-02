@@ -14,6 +14,14 @@ from src.deployment.artifacts import ROOT, inventory, load_manifest, safe_path, 
 MAX_ARCHIVE_BYTES = 20 * 1024 * 1024
 
 
+def require_release_permission(settings):
+    """Check public-release authority on every app rerun, including warm caches."""
+    if settings.get('public_data_permission_confirmed') is not True:
+        raise ValueError('Public release dataset/model delivery and app-display permission is not confirmed. '
+                         'Keep release mode disabled until applicable rights are established; '
+                         'authorized session upload remains available.')
+
+
 class HTTPSArtifactRedirect(urllib.request.HTTPRedirectHandler):
     """Preserve HTTPS and never forward a private-host token to another origin."""
     def redirect_request(self, request, fp, code, msg, headers, newurl):
