@@ -33,3 +33,15 @@ __pycache__/
 /results/mlops/registry_summary.json
 /reports/deployment_readiness.json
 /reports/dcs_probe.txt
+/.pytest_tmp*/
+/.pytest_tmp*/
+/mlflow.db
+/mlflow.db-*
+/mlruns/
+/mlartifacts/
+/results/explainability/local_*
+/results/final_evaluation/forecast_*.png
+/results/final_evaluation/test_predictions.csv
+/results/models/*predictions.csv
+/results/models/next_period_forecasts.csv
+/results/models/forecast_unavailable.csv
