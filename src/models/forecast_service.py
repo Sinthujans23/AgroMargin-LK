@@ -37,19 +37,11 @@ class ForecastService:
 
     def __init__(self):
 
-        manifest_path = ROOT / 'artifacts/model_manifest.json'
-        if manifest_path.exists():
-            # Verify before deserializing locally trusted pickle bundles.
-            sys.path.insert(0, str(ROOT))
-            from src.mlops.create_model_manifest import verify_manifest
-            manifest = json.loads(manifest_path.read_text(encoding='utf-8'))
-            # A dashboard bundle need not include training-only feature files.
-            required_roles = {'explainable_point_forecast', 'primary_point_forecast',
-                              'predictive_distribution', 'interval_calibration', 'processed_dataset'}
-            checked = verify_manifest(manifest)
-            release_paths = {a['path'] for a in manifest['artifacts'] if a['role'] in required_roles}
-            if any(r['status'] != 'verified' for r in checked if r['path'] in release_paths):
-                raise ValueError('Release artifact integrity failed before model loading')
+        sys.path.insert(0, str(ROOT))
+        from src.deployment.artifacts import require_artifacts
+        # Fail closed on missing manifests, modified bytes or incompatible pins.
+        # Only inference files are needed here; dashboard resources are checked by the app.
+        require_artifacts(ROOT, core_only=True)
 
         self.history = pd.read_csv(
             ROOT /

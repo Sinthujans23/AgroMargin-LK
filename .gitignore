@@ -1,4 +1,14 @@
 .venv/
+.venv-*/
+/data/publication/
+/reports/deployment_baseline.json
+/reports/deployment_validation.json
+/reports/linux_validation.json
+/reports/production_install*.json
+/reports/ci_status.json
+/reports/*pytest*.xml
+/artifacts/production_bundle*.json
+/independent-tests.xml
 __pycache__/
 *.pyc
 .pytest_cache/

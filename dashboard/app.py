@@ -29,12 +29,43 @@ st.set_page_config(
 
 @st.cache_resource
 def load_service():
+    from src.deployment.artifacts import require_artifacts, inventory
+    from src.deployment.bootstrap import provision_if_needed
+    if any(r['required'] and r['status'] == 'missing' for r in inventory(ROOT)):
+        try:
+            settings = dict(st.secrets.get('deployment', {}))
+        except FileNotFoundError:
+            settings = {}
+        provision_if_needed(settings, ROOT)
+    require_artifacts(ROOT)
     return ForecastService()
 
 
 @st.cache_data
 def load_csv(path):
-    return pd.read_csv(ROOT / path)
+    try:
+        return pd.read_csv(ROOT / path)
+    except (OSError, ValueError):
+        st.error(f'Required dashboard resource is unavailable or invalid: {path}. See DEPLOYMENT.md.')
+        st.stop()
+
+
+def optional_json(path):
+    try:
+        return json.loads((ROOT / path).read_text(encoding='utf-8'))
+    except (OSError, ValueError):
+        return None
+
+
+def optional_drift():
+    try:
+        drift = pd.read_csv(ROOT / 'results/monitoring/data_drift_report.csv')
+        if not {'psi', 'feature', 'drift_category', 'context'}.issubset(drift.columns):
+            return None
+        drift['psi'] = pd.to_numeric(drift['psi'], errors='raise')
+        return drift if np.isfinite(drift['psi']).all() else None
+    except (OSError, ValueError):
+        return None
 
 
 def money(value):
@@ -61,11 +92,9 @@ try:
 
 except Exception as error:
 
-    st.error(
-        "Unable to initialize forecasting service."
-    )
-
-    st.exception(error)
+    st.error('Forecasting cannot start because required release artifacts or compatible dependencies are unavailable.')
+    st.error(str(error) if isinstance(error, (ValueError, FileNotFoundError)) else 'Check release files and production requirements using src/deployment/validate.py.')
+    st.info('See DEPLOYMENT.md for approved artifact delivery. This app never substitutes fabricated forecasts.')
     st.stop()
 
 
@@ -164,7 +193,7 @@ def get_forecast(code, confidence=90):
 
     try:
 
-        return service.forecast(
+        return cached_forecast(
             code,
             confidence=confidence
         )
@@ -175,6 +204,12 @@ def get_forecast(code, confidence=90):
         st.stop()
 
 
+@st.cache_data(show_spinner=False)
+def cached_forecast(code, confidence=90):
+    return service.forecast(code, confidence=confidence)
+
+
+@st.cache_data(show_spinner=False)
 def forecast_table():
 
     rows = []
@@ -183,7 +218,7 @@ def forecast_table():
 
         try:
 
-            result = service.forecast(code)
+            result = cached_forecast(code)
 
             rows.append({
                 "Vegetable":
@@ -318,6 +353,7 @@ elif page == "Price Forecasting":
         f"Forecast period: "
         f"{result['reporting_period']}"
     )
+    st.caption(f'Based on the dataset ending {period_label(latest_period)}; this is a historical snapshot forecast.')
 
     a, b, c, d = st.columns(4)
 
@@ -465,7 +501,7 @@ elif page == "Price Forecasting":
     with st.expander("Model input features"):
 
         st.dataframe(
-            result["features"].T,
+            result["features"].T.astype(str),
             width="stretch"
         )
 
@@ -932,7 +968,7 @@ elif page == "Data & MLOps":
 
     st.subheader("Lifecycle status")
 
-    from src.mlops.create_model_manifest import verify_manifest
+    from src.deployment.artifacts import inventory
     manifest_path = ROOT / 'artifacts/model_manifest.json'
     if manifest_path.exists():
         manifest = json.loads(manifest_path.read_text(encoding='utf-8'))
@@ -942,17 +978,17 @@ elif page == "Data & MLOps":
                   'Source': manifest['dataset']['source_urls'],
                   'Release source commit': manifest['git_commit']})
         try:
-            integrity = pd.DataFrame(verify_manifest(manifest))
-            st.metric('Artifact integrity', 'Verified' if integrity.status.eq('verified').all() else 'Attention required')
+            integrity = pd.DataFrame(inventory(ROOT))
+            mandatory = integrity[integrity.required]
+            st.metric('Required artifact integrity', 'Verified' if mandatory.status.eq('verified').all() else 'Attention required')
             st.dataframe(integrity, hide_index=True, width='stretch')
         except (ValueError, KeyError) as exc:
             st.error(f'Invalid release manifest: {exc}')
     else:
         st.info('Release manifest has not been generated in this environment.')
     st.subheader('Offline feature drift')
-    drift_path = ROOT / 'results/monitoring/data_drift_report.csv'
-    if drift_path.exists():
-        drift = pd.read_csv(drift_path)
+    drift = optional_drift()
+    if drift is not None:
         fig = px.bar(drift.sort_values('psi'), x='psi', y='feature', orientation='h',
                      color='drift_category', hover_data=['context'],
                      color_discrete_map={'stable': '#94A3B8', 'moderate': '#527DA5', 'significant': '#172E4D'})
@@ -963,15 +999,14 @@ elif page == "Data & MLOps":
         st.caption('Training through 2024 vs held-out 2026. PSI thresholds 0.10 / 0.25 are heuristics. '
                    'Time and seasonal composition can shift by design. Drift alone does not prove model degradation; no automatic retraining.')
     else:
-        st.info('No local drift report available.')
+        st.info('Optional offline drift report is absent or invalid in this deployment.')
     st.subheader('Experiment tracking and verification evidence')
-    for label, relative in [('Retrospective MLflow import', 'results/mlops/tracking_summary.json'),
-                            ('Registered model loading', 'results/mlops/registry_summary.json'),
+    for label, relative in [('Verified retrospective experiments', 'artifacts/experiment_summary.json'),
                             ('Latest local pipeline execution', 'results/mlops/pipeline_status.json')]:
-        path = ROOT / relative
-        if path.exists():
+        evidence = optional_json(relative)
+        if evidence is not None:
             with st.expander(label):
-                st.json(json.loads(path.read_text(encoding='utf-8')))
+                st.json(evidence)
         else:
             st.caption(f'{label}: no evidence recorded here.')
     st.caption('Local evidence reflects its recorded timestamp. Hosted CI and public deployment are unverified.')

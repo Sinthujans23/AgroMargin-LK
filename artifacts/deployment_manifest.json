@@ -1,0 +1,193 @@
+{
+  "schema_version": 1,
+  "release_version": "1.0.0",
+  "prepared_at": "2026-12-02T09:02:37.390095+00:00",
+  "python": "3.13",
+  "production_dependencies": {
+    "streamlit": "1.68.0",
+    "pandas": "2.3.3",
+    "numpy": "2.5.5",
+    "scipy": "1.18.1",
+    "scikit-learn": "1.9.1",
+    "interpret-core": "0.7.8",
+    "ngboost": "0.6.1",
+    "joblib": "1.6.0",
+    "cloudpickle": "3.1.3",
+    "plotly": "7.2.0"
+  },
+  "public_redistribution_permission": "unverified; publication blocked",
+  "core_inference_size_bytes": 3649666,
+  "required_size_bytes": 3691933,
+  "files": [
+    {
+      "path": "models/ebm_optimized.pkl",
+      "role": "explainable_point_forecast",
+      "required": true,
+      "size_bytes": 114349,
+      "sha256": "645338ef7049c3766167568146daa17e5d646ebcaffe99b9d9f78382028109b4"
+    },
+    {
+      "path": "models/ngboost_optimized.pkl",
+      "role": "primary_point_forecast",
+      "required": true,
+      "size_bytes": 645039,
+      "sha256": "150ce4e82088fcc0ee5cd0dad5fde9320496f2588b6de6b35db837f321b10c0f"
+    },
+    {
+      "path": "models/ngboost_probabilistic.pkl",
+      "role": "predictive_distribution",
+      "required": true,
+      "size_bytes": 650858,
+      "sha256": "706a724ee80b8e32b91554b8c412bd38eec13ba23f10d5fa940c7a9aeb69e31c"
+    },
+    {
+      "path": "models/calibration.json",
+      "role": "interval_calibration",
+      "required": true,
+      "size_bytes": 547,
+      "sha256": "269a9eead6b01f1532d83ab24465e858f0082c138a1b21803a08adeacef84a9e"
+    },
+    {
+      "path": "data/processed/vegetables_2017_2026.csv",
+      "role": "processed_dataset",
+      "required": true,
+      "size_bytes": 2238873,
+      "sha256": "8d4c922a761115bf4defb6fbfc0dc8cd5fa285107cdf2fc8defbf308312821d7"
+    },
+    {
+      "path": "artifacts/model_manifest.json",
+      "role": "dashboard_resource",
+      "required": true,
+      "size_bytes": 8908,
+      "sha256": "b70da0896a4014cad4effc895e74aa23d0b97486e8c7e27d9af0c007291be7ee"
+    },
+    {
+      "path": "artifacts/experiment_summary.json",
+      "role": "dashboard_resource",
+      "required": true,
+      "size_bytes": 11188,
+      "sha256": "2c1cbd5101f9d6c0af853f013d602e570a2d07fa7e69251877a072033a4b5b72"
+    },
+    {
+      "path": "reports/vegetable_data_quality.csv",
+      "role": "dashboard_resource",
+      "required": true,
+      "size_bytes": 2240,
+      "sha256": "218e65502989d3b587aa0939b051b6f681e71723c753a33dabdc3b9a96025d5c"
+    },
+    {
+      "path": "results/eda/price_volatility.csv",
+      "role": "dashboard_resource",
+      "required": true,
+      "size_bytes": 869,
+      "sha256": "fd70702e6dda7b541e919f3a11dfcb7839e11d76f2bf8dfda7dfce5cd881f811"
+    },
+    {
+      "path": "results/explainability/ebm_global_importance.csv",
+      "role": "dashboard_resource",
+      "required": true,
+      "size_bytes": 1265,
+      "sha256": "3c91a030e4fe783cd654378817da656d08b32bd304b2a79dfe3c5b2de042e819"
+    },
+    {
+      "path": "results/explainability/ngboost_permutation_importance.csv",
+      "role": "dashboard_resource",
+      "required": true,
+      "size_bytes": 1239,
+      "sha256": "7825b8a46062ab20d53ca40a997467b1e8a8526c8d2a0edc186b51ee452268ef"
+    },
+    {
+      "path": "results/final_evaluation/final_model_comparison.csv",
+      "role": "dashboard_resource",
+      "required": true,
+      "size_bytes": 1507,
+      "sha256": "94e5ba9069b4b8db6ac0f1a46e579de4cecc10e8a323decf323b6b6c80dfd3bd"
+    },
+    {
+      "path": "results/final_evaluation/probabilistic_evaluation.csv",
+      "role": "dashboard_resource",
+      "required": true,
+      "size_bytes": 482,
+      "sha256": "71e637c86a44fdc4b15f2c84c6b19dbe4c637dd3161da28f4a5a7a6ce7e366e7"
+    },
+    {
+      "path": "results/final_evaluation/vegetable_wise_metrics.csv",
+      "role": "dashboard_resource",
+      "required": true,
+      "size_bytes": 14569,
+      "sha256": "5720f391ed1b0cb8bfc21f76805130fe6f9c690c17984cfba7a03b4185f93487"
+    },
+    {
+      "path": "results/monitoring/data_drift_report.csv",
+      "role": "optional_monitoring",
+      "required": false,
+      "size_bytes": 5384,
+      "sha256": "369477f0d8bda4048292a30052792ce88ecb6dffbe81cc363deee37d3237dde8"
+    },
+    {
+      "path": "results/monitoring/summary.json",
+      "role": "optional_monitoring",
+      "required": false,
+      "size_bytes": 415,
+      "sha256": "7b714c303ed7c02dbd2ecd4c638c2866e88bc553c26a0377fc543473f93b019f"
+    },
+    {
+      "path": "results/monitoring/feature_drift.png",
+      "role": "optional_monitoring",
+      "required": false,
+      "size_bytes": 175004,
+      "sha256": "6f2a1f1f8f63891085de4ab166daeaa98c76c4dff8b5f0e463d92436cc0d1f76"
+    },
+    {
+      "path": "results/explainability/shape_lag_3.png",
+      "role": "optional_explanation_shape",
+      "required": false,
+      "size_bytes": 44126,
+      "sha256": "659731433a788c6ca22e276ddae89a8659c08103908bc73c523e961a740a5251"
+    },
+    {
+      "path": "results/explainability/shape_lag_4.png",
+      "role": "optional_explanation_shape",
+      "required": false,
+      "size_bytes": 45009,
+      "sha256": "f761bd6cc364df79b84e5465c2d5c9de3b93c44a6fde134604a6b9920e5df30c"
+    },
+    {
+      "path": "results/explainability/shape_month.png",
+      "role": "optional_explanation_shape",
+      "required": false,
+      "size_bytes": 44798,
+      "sha256": "abc94a6714229f20ddd12e25c7e3c94cae833a89f6e57b8d4b52c714216a30e4"
+    },
+    {
+      "path": "results/explainability/shape_product_code.png",
+      "role": "optional_explanation_shape",
+      "required": false,
+      "size_bytes": 153692,
+      "sha256": "a45e598e312a7eb4d9527023b063837c34632b2eae39960eae8223abebbda8f0"
+    },
+    {
+      "path": "results/explainability/shape_rolling_min_4.png",
+      "role": "optional_explanation_shape",
+      "required": false,
+      "size_bytes": 47399,
+      "sha256": "82619d4b294f55d31007436ee44ddda32edb0dd39a3de87ead4685763b4b3a69"
+    },
+    {
+      "path": "results/explainability/shape_trend_index.png",
+      "role": "optional_explanation_shape",
+      "required": false,
+      "size_bytes": 53238,
+      "sha256": "f548a49e5a806d192a570da27c794d73c25630440b21ac9018d9a1dd76063a7c"
+    }
+  ],
+  "excluded_training_artifacts": [
+    "models/random_forest.pkl",
+    "models/linear_regression.pkl",
+    "models/ebm_model.pkl",
+    "models/ngboost_model.pkl",
+    "data/features/",
+    "mlflow.db",
+    "mlartifacts/"
+  ]
+}

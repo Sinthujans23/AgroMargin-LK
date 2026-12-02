@@ -17,12 +17,25 @@ jobs:
       - name: Check all source syntax
         run: python -m compileall -q src dashboard tests
       - name: Run independent tests only
-        run: python -m pytest tests/test_mlops.py -m 'not integration' -q --junitxml=independent-tests.xml
+        run: python -m pytest tests/test_mlops.py tests/test_deployment.py -m 'not integration' -q --junitxml=independent-tests.xml
       - uses: actions/upload-artifact@v4
         if: always()
         with:
           name: independent-test-results
           path: independent-tests.xml
+  production-smoke:
+    name: Linux production install and clean-clone startup (no private data)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.13'
+          cache: pip
+      - run: python -m pip install -r requirements.txt
+      - run: python -m pip check
+      - name: Verify missing-artifact screen without substituting forecasts
+        run: python src/deployment/smoke_app.py --expect-missing
   integration:
     name: Trusted artifact integration (manual opt-in)
     # Provision an isolated ephemeral runner with authorized artifacts at this env path.
@@ -39,6 +52,10 @@ jobs:
           python -c "import os,shutil,pathlib; source=pathlib.Path(os.environ['AGROMARGIN_ARTIFACT_ROOT']).resolve(); target=pathlib.Path.cwd(); assert source.is_dir() and source != target; [(shutil.copytree(source/p,target/p,dirs_exist_ok=True)) for p in ['models','data']]"
       - name: Verify release before loading any model
         run: python src/mlops/create_model_manifest.py --verify
+      - name: Production inference and all eight pages
+        run: |
+          python src/deployment/validate.py --smoke
+          python src/deployment/smoke_app.py
       - name: Full lifecycle and integration suite
         run: python src/mlops/pipeline.py --mode verify
       - uses: actions/upload-artifact@v4

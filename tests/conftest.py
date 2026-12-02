@@ -9,5 +9,5 @@ sys.path.insert(0, str(ROOT))
 
 def pytest_collection_modifyitems(items):
     for item in items:
-        if item.path.name != 'test_mlops.py':
+        if item.path.name not in {'test_mlops.py', 'test_deployment.py'}:
             item.add_marker(pytest.mark.integration)
