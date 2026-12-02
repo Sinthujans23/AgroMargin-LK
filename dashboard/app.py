@@ -1,5 +1,6 @@
 ﻿import sys
 from pathlib import Path
+import json
 
 import numpy as np
 import pandas as pd
@@ -9,6 +10,7 @@ import streamlit as st
 
 
 ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT))
 
 sys.path.insert(
     0, str(ROOT / "src/models")
@@ -930,16 +932,49 @@ elif page == "Data & MLOps":
 
     st.subheader("Lifecycle status")
 
-    st.write(
-        "Version-controlled ingestion, "
-        "preprocessing, training, evaluation "
-        "and inference scripts."
-    )
-
-    st.caption(
-        "Automated CI/CD and monitoring status "
-        "will be integrated in the MLOps phase."
-    )
+    from src.mlops.create_model_manifest import verify_manifest
+    manifest_path = ROOT / 'artifacts/model_manifest.json'
+    if manifest_path.exists():
+        manifest = json.loads(manifest_path.read_text(encoding='utf-8'))
+        st.metric('Model release', manifest['release_version'])
+        st.write({'Dataset version': manifest['dataset']['version'],
+                  'Provenance': manifest['dataset']['provenance'],
+                  'Source': manifest['dataset']['source_urls'],
+                  'Release source commit': manifest['git_commit']})
+        try:
+            integrity = pd.DataFrame(verify_manifest(manifest))
+            st.metric('Artifact integrity', 'Verified' if integrity.status.eq('verified').all() else 'Attention required')
+            st.dataframe(integrity, hide_index=True, width='stretch')
+        except (ValueError, KeyError) as exc:
+            st.error(f'Invalid release manifest: {exc}')
+    else:
+        st.info('Release manifest has not been generated in this environment.')
+    st.subheader('Offline feature drift')
+    drift_path = ROOT / 'results/monitoring/data_drift_report.csv'
+    if drift_path.exists():
+        drift = pd.read_csv(drift_path)
+        fig = px.bar(drift.sort_values('psi'), x='psi', y='feature', orientation='h',
+                     color='drift_category', hover_data=['context'],
+                     color_discrete_map={'stable': '#94A3B8', 'moderate': '#527DA5', 'significant': '#172E4D'})
+        fig.add_vline(x=.1, line_dash='dash', line_color='#64748B')
+        fig.add_vline(x=.25, line_dash='dash', line_color='#B45353')
+        chart(fig)
+        st.dataframe(drift, hide_index=True, width='stretch')
+        st.caption('Training through 2024 vs held-out 2026. PSI thresholds 0.10 / 0.25 are heuristics. '
+                   'Time and seasonal composition can shift by design. Drift alone does not prove model degradation; no automatic retraining.')
+    else:
+        st.info('No local drift report available.')
+    st.subheader('Experiment tracking and verification evidence')
+    for label, relative in [('Retrospective MLflow import', 'results/mlops/tracking_summary.json'),
+                            ('Registered model loading', 'results/mlops/registry_summary.json'),
+                            ('Latest local pipeline execution', 'results/mlops/pipeline_status.json')]:
+        path = ROOT / relative
+        if path.exists():
+            with st.expander(label):
+                st.json(json.loads(path.read_text(encoding='utf-8')))
+        else:
+            st.caption(f'{label}: no evidence recorded here.')
+    st.caption('Local evidence reflects its recorded timestamp. Hosted CI and public deployment are unverified.')
 
     st.markdown(
         "[GitHub repository]"

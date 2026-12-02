@@ -1,0 +1,17 @@
+{
+  "created_at": "2026-12-02T08:12:44.313657+00:00",
+  "reference_period": [
+    "2017-03-W1",
+    "2024-12-W4"
+  ],
+  "recent_period": [
+    "2026-01-W1",
+    "2026-09-W4"
+  ],
+  "categories": {
+    "significant": 17,
+    "moderate": 4,
+    "stable": 3
+  },
+  "limitation": "Drift alone does not prove model degradation. No automatic retraining. KS assumes IID; seasonal context is descriptive."
+}

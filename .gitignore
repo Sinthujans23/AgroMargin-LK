@@ -18,4 +18,18 @@ __pycache__/
 /mlartifacts/
 
 *.db
+*.db-shm
+*.db-wal
+*.sqlite
+*.sqlite3
+/artifacts/*.zip
+/artifacts/deployment_bundle*.json
+.streamlit/secrets.toml
+.env.*
+!.env.example
+/results/mlops/pytest.xml
+/results/mlops/pipeline_status.json
+/results/mlops/tracking_summary.json
+/results/mlops/registry_summary.json
+/reports/deployment_readiness.json
 /reports/dcs_probe.txt
