@@ -1,0 +1,20 @@
+{
+    "method": "post_selection_empirical_standardized_residual_calibration",
+    "calibration_period": "2025",
+    "sample_count": 1130,
+    "independent_calibration": false,
+    "intervals": {
+        "80": {
+            "multiplier": 1.2962517403610043,
+            "nominal_coverage": 0.8
+        },
+        "90": {
+            "multiplier": 1.7437253868403793,
+            "nominal_coverage": 0.9
+        },
+        "95": {
+            "multiplier": 2.308868836037172,
+            "nominal_coverage": 0.95
+        }
+    }
+}
