@@ -1,4 +1,4 @@
-import sys
+﻿import sys
 from pathlib import Path
 
 import numpy as np
@@ -50,7 +50,7 @@ def chart(fig):
 
     st.plotly_chart(
         fig,
-        use_container_width=True
+        width="stretch"
     )
 
 
@@ -209,7 +209,7 @@ def forecast_table():
 
 
 st.caption(
-    "Historical dataset snapshot — not a live market feed"
+    "Historical dataset snapshot â€” not a live market feed"
 )
 
 
@@ -275,7 +275,7 @@ if page == "Overview":
 
         st.dataframe(
             summary.round(2),
-            use_container_width=True,
+            width="stretch",
             hide_index=True
         )
 
@@ -464,7 +464,7 @@ elif page == "Price Forecasting":
 
         st.dataframe(
             result["features"].T,
-            use_container_width=True
+            width="stretch"
         )
 
 
@@ -545,7 +545,7 @@ elif page == "Price Risk Analysis":
     st.dataframe(
         pd.DataFrame(intervals).round(2),
         hide_index=True,
-        use_container_width=True
+        width="stretch"
     )
 
     st.info(
@@ -621,7 +621,7 @@ elif page == "Explainable AI":
         st.dataframe(
             contributions.round(4),
             hide_index=True,
-            use_container_width=True
+            width="stretch"
         )
 
         st.caption(
@@ -776,7 +776,7 @@ elif page == "Vegetable Comparison":
     st.dataframe(
         volatility,
         hide_index=True,
-        use_container_width=True
+        width="stretch"
     )
 
 
@@ -790,7 +790,7 @@ elif page == "Model Performance":
 
     st.caption(
         "Held-out test period: "
-        "January–September 2026 · 850 records"
+        "Januaryâ€“September 2026 Â· 850 records"
     )
 
     comparison = load_csv(
@@ -821,7 +821,7 @@ elif page == "Model Performance":
     st.dataframe(
         comparison.round(4),
         hide_index=True,
-        use_container_width=True
+        width="stretch"
     )
 
     st.subheader("Probabilistic evaluation")
@@ -834,7 +834,7 @@ elif page == "Model Performance":
     st.dataframe(
         intervals.round(4),
         hide_index=True,
-        use_container_width=True
+        width="stretch"
     )
 
     st.caption(
@@ -852,7 +852,7 @@ elif page == "Model Performance":
             "vegetable_wise_metrics.csv"
         ),
         hide_index=True,
-        use_container_width=True
+        width="stretch"
     )
 
 
@@ -906,9 +906,9 @@ elif page == "Data & MLOps":
                 "Final test"
             ],
             "Period": [
-                "2017–2024",
+                "2017â€“2024",
                 "2025",
-                "January–September 2026"
+                "Januaryâ€“September 2026"
             ],
             "Records": [
                 8393,
@@ -924,7 +924,7 @@ elif page == "Data & MLOps":
         load_csv(
             "reports/vegetable_data_quality.csv"
         ),
-        use_container_width=True,
+        width="stretch",
         hide_index=True
     )
 
@@ -1000,7 +1000,8 @@ elif page == "About":
     st.subheader("Academic project")
 
     st.write(
-        "CM3720 — Machine Learning\n\n"
+        "CM3720 â€” Machine Learning\n\n"
         "Faculty of Information Technology\n\n"
         "University of Moratuwa"
     )
+
