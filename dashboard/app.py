@@ -1,4 +1,4 @@
-﻿import sys
+import sys
 from pathlib import Path
 import json
 
@@ -31,7 +31,7 @@ st.set_page_config(
 def load_service():
     from src.deployment.artifacts import require_artifacts, inventory
     from src.deployment.bootstrap import provision_if_needed
-    if any(r['required'] and r['status'] == 'missing' for r in inventory(ROOT)):
+    if any(r['required'] and r['status'] != 'verified' for r in inventory(ROOT)):
         try:
             settings = dict(st.secrets.get('deployment', {}))
         except FileNotFoundError:
@@ -246,7 +246,7 @@ def forecast_table():
 
 
 st.caption(
-    "Historical dataset snapshot â€” not a live market feed"
+    "Historical dataset snapshot — not a live market feed"
 )
 
 
@@ -828,7 +828,7 @@ elif page == "Model Performance":
 
     st.caption(
         "Held-out test period: "
-        "Januaryâ€“September 2026 Â· 850 records"
+        "January–September 2026 · 850 records"
     )
 
     comparison = load_csv(
@@ -944,9 +944,9 @@ elif page == "Data & MLOps":
                 "Final test"
             ],
             "Period": [
-                "2017â€“2024",
+                "2017–2024",
                 "2025",
-                "Januaryâ€“September 2026"
+                "January–September 2026"
             ],
             "Records": [
                 8393,
@@ -1070,7 +1070,7 @@ elif page == "About":
     st.subheader("Academic project")
 
     st.write(
-        "CM3720 â€” Machine Learning\n\n"
+        "CM3720 — Machine Learning\n\n"
         "Faculty of Information Technology\n\n"
         "University of Moratuwa"
     )

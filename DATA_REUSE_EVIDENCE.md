@@ -11,6 +11,8 @@ Reviewed on **2 December 2026 (Asia/Colombo)**. Outcome: **retail-price dataset 
 
 No reviewed official evidence grants permission to redistribute this project's cleaned CSV. No blanket conclusion that research use is forbidden is drawn from the microdata documents. A broader government policy or a third-party site's license cannot be substituted for a verified grant covering this specific dataset.
 
+A fresh technical source check on 2 December 2026 successfully reconstructed the exact historical CSV from the official structured endpoint in an isolated workspace. This establishes reproducibility of the current payload, not permission for public Cloud processing/display. Direct-source startup does not resolve the applicable reuse terms and has not been enabled to evade the permission gate. Neither a public release asset nor private hosting has been treated as a grant of rights.
+
 The dataset card records the source collection context and the actual processed schema/counts. The publication CSV and production archive remain local and ignored by Git. Existing aggregate evaluation resources are retained; no new dataset rows, model binaries, per-record predictions, raw source payloads or local databases are pushed by this deployment change.
 
 The safest current alternative is to publish the implementation, dataset card, schema, checksum metadata and source/extraction methodology, linking readers to the official dashboard. Continue the actual data-backed demonstration locally or in a setting already authorized by DCS. A private transfer or rebuilding data from the endpoint does not itself grant permission to republish it.

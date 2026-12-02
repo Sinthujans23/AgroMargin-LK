@@ -1,6 +1,6 @@
 # Streamlit Community Cloud deployment
 
-**Current gate:** the code and local artifacts can be prepared and tested; public data-backed deployment is blocked until DCS reuse permission and authorized artifact hosting are confirmed. No public app URL has been created. See [rights evidence](DATA_REUSE_EVIDENCE.md) and [dataset card](DATASET_CARD.md).
+**Current gate:** the user reports a Community Cloud instance displaying the missing-artifact/permission message. Its public URL has not been supplied or independently verified. The clean Git checkout lacks five ignored inference files. Data-backed startup remains blocked until applicable public-display/delivery permission and an approved download are confirmed. See [rights evidence](DATA_REUSE_EVIDENCE.md) and [dataset card](DATASET_CARD.md). Do not set the permission flag merely to suppress the error.
 
 ## Exact Cloud settings
 
@@ -14,7 +14,7 @@
 | Dependency file | Repository-root `requirements.txt` |
 | Theme/server configuration | `.streamlit/config.toml` at repository root |
 | MLflow server | Not required; a verified JSON experiment summary is bundled |
-| Public app URL | Not created or verified |
+| Public app URL | Existing instance reported by user; URL not supplied or independently verified |
 
 The official [deployment guide](https://docs.streamlit.io/deploy/streamlit-community-cloud/deploy-your-app/deploy) supports Python versions receiving security updates and exposes Python selection in Advanced settings. [File organization](https://docs.streamlit.io/deploy/streamlit-community-cloud/deploy-your-app/file-organization) documents the root config location and dependency-file lookup. The old `dashboard/requirements.txt` was removed so it cannot shadow the production root file.
 
@@ -74,11 +74,83 @@ The app can provision missing mandatory files using these **platform secrets**, 
 public_data_permission_confirmed = false # keep false until applicable permission is documented
 artifact_url = "REPLACE_WITH_APPROVED_HTTPS_DOWNLOAD_URL"
 artifact_sha256 = "REPLACE_WITH_SHA256_FROM_THE_LOCAL_ARCHIVE_SIDECAR"
+# Optional for an approved private host; keep the actual read token in platform secrets:
+# artifact_token = "REPOSITORY_SCOPED_READ_TOKEN"
 ```
 
 Set the confirmation to true only when actual permission covers public display/delivery. The default false blocks all fetching; it is not a substitute for permission evidence. See [Community Cloud secrets](https://docs.streamlit.io/deploy/streamlit-community-cloud/deploy-your-app/secrets-management). For a pre-provisioned authorized host, files may instead be installed directly into repository-relative paths.
 
 The downloader requires HTTPS, hides network exceptions that could contain signed URLs, limits archive/expanded size, verifies the archive SHA-256, rejects unexpected/duplicate/traversal paths and validates every member against the committed deployment manifest before writing any member. The manifest's core file hashes and exact package versions are checked again before trusted pickle loading. A checksum verifies identity relative to trusted metadata; it does not make an untrusted pickle safe or establish data rights. A permissions setting cannot prevent authorized data from being displayed by a public app; review public-display rights as well as storage rights.
+
+Private-host authentication uses the optional `artifact_token` HTTP Bearer header, never a token embedded in source code or a URL. HTTPS redirects are checked before following them; authentication is removed on cross-origin redirects. HTTP 401/403, HTTP 404 and checksum failures produce actionable messages without exposing signed URLs/tokens. Missing or corrupt required artifacts can be repaired only through the same explicit permission gate; already verified files are reused without downloading.
+
+## Repairing the reported Cloud startup failure
+
+The message has two distinct causes: **delivery inputs are absent** and **delivery is deliberately not authorized/configured**. Source pushes alone cannot supply ignored files. It does not establish an installed-package incompatibility; package/version validation follows successful file provisioning.
+
+```powershell
+.\.venv\Scripts\python.exe src/deployment/diagnose.py
+.\.venv\Scripts\python.exe src/deployment/delivery_smoke.py
+```
+
+Diagnosis verifies actual ZIP bytes, sidecar size/SHA-256, every member and the committed manifest. The clean-checkout missing set is exactly the five core files in the size table above. All nine mandatory dashboard-resource files are tracked. A live Cloud filesystem cannot be inspected without access to the actual instance; this conclusion is based on the source checkout and the user-reported error.
+
+Use **`artifacts/production_bundle_cloud.zip`**, not a similarly named older bundle:
+
+```text
+File size: 935327 bytes
+SHA-256: 17d4dc5280ca97ddfa796c0188c9034a2ab847877a8d1f0b0ec62972856a92aa
+Members: 23; all match artifacts/deployment_manifest.json
+```
+
+The `delivery_smoke.py` check creates an isolated source checkout, proves that its required-file screen appears, privately installs the actual verified archive, then exercises inference and all eight pages. It never asserts public permission or uploads any artifact. The repaired suite passed **76 tests, zero failures/skips**, retaining all original 63 tests and adding 13 delivery/security regressions. Original model and frozen evaluation checksums remain unchanged.
+
+### Free hosting choice and exact secrets
+
+**Recommended after permission: GitHub Releases in this repository.** The existing account/repository is sufficient; upload the exact archive as a release asset, outside Git history. GitHub documents a per-asset limit below 2 GiB and no release bandwidth limit ([official quotas](https://docs.github.com/en/repositories/releasing-projects-on-github/about-releases)). This archive is below 1 MB. A release asset in this public repository is publicly downloadable: do not upload it before applicable permission is documented. Workflow-run artifacts expire and are not a stable anonymous production download; avoid using their web pages as artifact URLs.
+
+After permission, create a release/tag such as `inference-v1.0.0`, upload `production_bundle_cloud.zip`, and copy its actual direct download link. The following is the expected link **only if that release and asset are actually created**; neither has been published by this fix:
+
+```text
+https://github.com/Sinthujans23/AgroMargin-LK/releases/download/inference-v1.0.0/production_bundle_cloud.zip
+```
+
+**Private alternative:** Hugging Face Hub currently offers free private storage sufficient for this archive ([storage policy](https://huggingface.co/docs/hub/storage-limits)). Use a private repository, an immutable commit-pinned `resolve/<commit>/production_bundle_cloud.zip` URL, and a read token scoped to that repository ([token documentation](https://huggingface.co/docs/hub/security-tokens)). Set it as `artifact_token`. An additional account/repository and an authorized upload are still required; private hosting does not grant public-display or redistribution rights.
+
+These are the exact implemented names. This safe TOML is valid but intentionally blocked until permission and a real hosted URL exist:
+
+```toml
+[deployment]
+public_data_permission_confirmed = false
+artifact_url = ""
+artifact_sha256 = "17d4dc5280ca97ddfa796c0188c9034a2ab847877a8d1f0b0ec62972856a92aa"
+# artifact_token = "PRIVATE_HOST_READ_TOKEN_IF_NEEDED"
+```
+
+Once applicable permission has actually been verified, replace the blank URL with the uploaded asset's real direct HTTPS URL and set the boolean to `true`. Public GitHub Releases need no `artifact_token`; private Hugging Face downloads do. Do not paste angle-bracket placeholders, HTML share pages, a different ZIP's hash, or the string `"true"`. The configuration example is also in `.streamlit/secrets.example.toml`; real secrets remain ignored.
+
+There is no honest, already-working public download URL to provide before an authorized upload occurs. No grant of permission or hosted asset is inferred from an imminent deadline.
+
+### Official DCS download at startup: investigated, not a permission workaround
+
+```powershell
+.\.venv\Scripts\python.exe src/deployment/dcs_probe.py
+```
+
+On 2 December 2026, a fresh official endpoint request returned HTTP 200 and **3,939,917 bytes**, SHA-256 `3e9b2b4f24a7df96d76d48d5681a86e236761317c75dfc3183471de75ca5f4bd`. Replaying the existing quote-aware extraction and preprocessing in an isolated Windows workspace produced the exact frozen **11,232-row, 24-variety** CSV, SHA-256 `8d4c922a761115bf4defb6fbfc0dc8cd5fa285107cdf2fc8defbf308312821d7`. Release files and evaluations were not overwritten. Metadata is saved locally in `reports/dcs_startup_probe.json`.
+
+This demonstrates **technical reconstruction today**, not a reuse license. Downloading directly avoids distributing our CSV inside a release asset, but the Cloud host would still store/process/display the data. The official dashboard reserves rights and the reviewed microdata policy does not license these aggregate tables. No applicable grant for this public use was established. Direct download is therefore not enabled as a bypass.
+
+A future approved direct-source implementation must pin/check the source payload and exact output bytes, bound network access, use the existing safe parser rather than evaluate JavaScript, handle publisher schema/availability changes and reproduce the frozen CSV's CRLF serialization on Linux. JSON5 is a training/extraction dependency, not currently part of the production environment. The three model bundles and calibration still require authorized delivery. Silently using a newer payload would invalidate the frozen release contract. The safest current course is a local demonstration plus published source/provenance links while permission is resolved.
+
+### Remaining manual steps on the existing Streamlit instance
+
+1. Obtain/record the applicable permission or license covering hosted historical display and the artifact delivery. Keep the flag false while this is unresolved.
+2. Upload the verified `production_bundle_cloud.zip` to the approved GitHub Release or private Hub repository. Confirm that its direct HTTPS download produces the exact SHA-256 above.
+3. In the existing Community Cloud app settings, confirm repository `Sinthujans23/AgroMargin-LK`, branch `feature/cloud-deployment`, main file `dashboard/app.py` and Python **3.13**. Root `requirements.txt` is authoritative; do not downgrade serialization dependencies.
+4. Open **Settings → Secrets** (or Advanced settings during creation), supply the exact `[deployment]` table, real URL, real checksum and optional private-host read token. Set permission to true only after step 1. Save.
+5. Reboot the app so the cached resource retries provisioning. Check logs for a sanitized download error if access fails; 404 means an incorrect/missing direct asset, 401/403 means host access, and checksum failure means different ZIP bytes. Do not disable verification to fix any of them.
+6. Confirm all eight pages, `2026-09-W4` / `2026-10-W1` period labels, forecasts/intervals/explanations and Data & MLOps integrity. Public-host execution is not verified merely because a clean local or WSL smoke passes. Supply the actual app URL for independent verification.
 
 ## Manual deployment steps after blockers are resolved
 

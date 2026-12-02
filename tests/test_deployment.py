@@ -89,6 +89,107 @@ def test_archive_roundtrip(deployment_tree):
     assert all(r['status'] == 'verified' for r in inventory(deployment_tree))
 
 
+def fixture_archive(root):
+    stream = io.BytesIO()
+    manifest = json.loads((root/MANIFEST).read_text())
+    with zipfile.ZipFile(stream, 'w') as archive:
+        for entry in manifest['files']:
+            archive.write(root/entry['path'], entry['path'])
+    return stream.getvalue()
+
+
+@pytest.mark.parametrize('flag', [False, 'true', 1, None])
+def test_permission_is_an_explicit_boolean(deployment_tree, monkeypatch, flag):
+    (deployment_tree/next(iter(CORE))).unlink()
+    monkeypatch.setattr('src.deployment.bootstrap.download_archive', lambda *a: pytest.fail('Unapproved network access'))
+    with pytest.raises(ValueError, match='permission'):
+        provision_if_needed({'public_data_permission_confirmed': flag}, deployment_tree)
+
+
+def test_approved_delivery_and_cache(deployment_tree, monkeypatch):
+    content = fixture_archive(deployment_tree)
+    (deployment_tree/next(iter(CORE))).unlink()
+    def download(url, token):
+        assert url == 'https://example.invalid/artifacts.zip'
+        assert token == 'unit-test-token'
+        return content
+    monkeypatch.setattr('src.deployment.bootstrap.download_archive', download)
+    settings = dict(public_data_permission_confirmed=True, artifact_url='https://example.invalid/artifacts.zip',
+                    artifact_sha256=hashlib.sha256(content).hexdigest(), artifact_token='unit-test-token')
+    assert provision_if_needed(settings, deployment_tree) is True
+    assert all(r['status'] == 'verified' for r in inventory(deployment_tree))
+    monkeypatch.setattr('src.deployment.bootstrap.download_archive', lambda *a: pytest.fail('Unnecessary download'))
+    assert provision_if_needed({}, deployment_tree) is False
+
+
+def test_invalid_digest_prevents_network(deployment_tree, monkeypatch):
+    (deployment_tree/next(iter(CORE))).unlink()
+    monkeypatch.setattr('src.deployment.bootstrap.download_archive', lambda *a: pytest.fail('Invalid settings downloaded'))
+    with pytest.raises(ValueError, match='SHA-256'):
+        provision_if_needed(dict(public_data_permission_confirmed=True, artifact_url='https://example.invalid/a.zip',
+                                 artifact_sha256='g'*64), deployment_tree)
+
+
+def test_corrupt_required_file_can_be_repaired(deployment_tree, monkeypatch):
+    content = fixture_archive(deployment_tree)
+    (deployment_tree/next(iter(CORE))).write_bytes(b'tampered')
+    monkeypatch.setattr('src.deployment.bootstrap.download_archive', lambda *a: content)
+    assert provision_if_needed(dict(public_data_permission_confirmed=True, artifact_url='https://example.invalid/a.zip',
+                                   artifact_sha256=hashlib.sha256(content).hexdigest()), deployment_tree)
+    assert all(r['status'] == 'verified' for r in inventory(deployment_tree))
+
+
+def test_download_checksum_failure_installs_nothing(deployment_tree, monkeypatch):
+    target = deployment_tree/next(iter(CORE))
+    target.unlink()
+    monkeypatch.setattr('src.deployment.bootstrap.download_archive', lambda *a: b'untrusted-download')
+    with pytest.raises(ValueError, match='no files were installed'):
+        provision_if_needed(dict(public_data_permission_confirmed=True, artifact_url='https://example.invalid/a.zip',
+                                 artifact_sha256='a'*64), deployment_tree)
+    assert not target.exists()
+
+
+def test_redirect_drops_token_only_across_origins():
+    from urllib.request import Request
+    from src.deployment.bootstrap import HTTPSArtifactRedirect
+    request = Request('https://host.invalid/private.zip', headers={'Authorization': 'Bearer unit-test-token'})
+    handler = HTTPSArtifactRedirect()
+    other = handler.redirect_request(request, None, 302, 'Found', {}, 'https://cdn.invalid/download.zip')
+    same = handler.redirect_request(request, None, 302, 'Found', {}, 'https://host.invalid/another.zip')
+    assert other.get_header('Authorization') is None
+    assert same.get_header('Authorization') == 'Bearer unit-test-token'
+    with pytest.raises(ValueError, match='HTTPS'):
+        handler.redirect_request(request, None, 302, 'Found', {}, 'http://cdn.invalid/download.zip')
+
+
+@pytest.mark.parametrize('status', [401, 403, 404])
+def test_private_host_errors_hide_urls_and_tokens(monkeypatch, status):
+    from urllib.error import HTTPError
+    from src.deployment.bootstrap import download_archive
+    class Opener:
+        def open(self, request, timeout):
+            raise HTTPError('https://host.invalid/a?secret=private-value', status, 'private-value', {}, None)
+    monkeypatch.setattr('urllib.request.build_opener', lambda *a: Opener())
+    with pytest.raises(ValueError) as error:
+        download_archive('https://host.invalid/a?secret=private-value', 'private-token')
+    assert 'private-value' not in str(error.value)
+    assert 'private-token' not in str(error.value)
+    assert 'https://' not in str(error.value)
+
+
+def test_authenticated_download_uses_header(monkeypatch):
+    from src.deployment.bootstrap import download_archive
+    class Response(io.BytesIO):
+        url = 'https://host.invalid/f.zip'
+    class Opener:
+        def open(self, request, timeout):
+            assert request.get_header('Authorization') == 'Bearer unit-test-token'
+            assert timeout == 60
+            return Response(b'fixture-zip-bytes')
+    monkeypatch.setattr('urllib.request.build_opener', lambda *a: Opener())
+    assert download_archive('https://host.invalid/f.zip', 'unit-test-token') == b'fixture-zip-bytes'
+
+
 def test_streamlit_config_and_entrypoint():
     config = tomllib.loads((ROOT/'.streamlit/config.toml').read_text())
     assert config['server']['headless'] is True
