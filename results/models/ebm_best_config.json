@@ -1,0 +1,46 @@
+{
+    "target_mode": "log_return",
+    "alpha": 0.5,
+    "features": [
+        "product_code",
+        "category",
+        "month",
+        "week_of_month",
+        "month_sin",
+        "month_cos",
+        "trend_index",
+        "lag_1",
+        "lag_2",
+        "lag_3",
+        "lag_4",
+        "lag_8",
+        "lag_12",
+        "lag_24",
+        "lag_48",
+        "rolling_mean_4",
+        "rolling_mean_12",
+        "rolling_std_4",
+        "rolling_std_12",
+        "rolling_min_4",
+        "rolling_max_4",
+        "price_change_1",
+        "price_change_4",
+        "momentum_4"
+    ],
+    "params": {
+        "learning_rate": 0.03,
+        "max_rounds": 1000,
+        "interactions": 0,
+        "min_samples_leaf": 5
+    },
+    "validation_metrics": {
+        "MAE": 44.6501523811302,
+        "RMSE": 87.46566735770897,
+        "R2": 0.9266120839912602,
+        "MAPE": 7.6092498643534,
+        "WAPE": 8.972215451273827,
+        "SMAPE": 7.722401477606171,
+        "MedianAE": 20.80659394177016,
+        "Bias": -8.565628653047686
+    }
+}
