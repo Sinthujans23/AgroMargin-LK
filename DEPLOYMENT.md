@@ -1,5 +1,81 @@
 # Streamlit Community Cloud deployment
 
+## Recommended assignment demonstration: no artifact host needed
+
+The app now supports a **working upload-based demonstration**, separate from automatic public forecasting. When a clean checkout has no embedded CSV and no confirmed legacy public-delivery setting, it opens the upload screen instead of stopping at the old permission error. All eight original pages are available after validated inputs. No trained model is retrained and the dashboard theme/layout is retained.
+
+1. Use the prepared local `artifacts/model_only_bundle.zip` and the original `data/processed/vegetables_2017_2026.csv`. Do not resave the CSV in Excel: its exact frozen bytes are checked.
+2. In the existing Community Cloud app, keep repository `Sinthujans23/AgroMargin-LK`, branch `feature/cloud-deployment`, entrypoint `dashboard/app.py`, and **Python 3.13**. Root `requirements.txt` includes the pinned JSON5 parser for optional DCS reconstruction.
+3. Save these exact **Settings → Secrets** values and reboot the app:
+
+```toml
+[deployment]
+dataset_mode = "upload"
+public_data_permission_confirmed = false
+official_source_use_confirmed = false
+model_artifact_use_confirmed = false
+```
+
+4. In the app, select the frozen historical CSV and the model-only ZIP. Confirm that you are authorized to upload/process these files for the session, then click **Open demonstration**.
+5. Navigate the existing eight pages. The banner identifies a session-upload demonstration. Forecasts still refer to `2026-10-W1` after the `2026-09-W4` snapshot, not live December prices. **Clear demonstration session** removes session-held models/history/forecast cache.
+
+This requires no paid infrastructure, release upload, model download URL or public data permission flag. Files are uploaded to the Streamlit server for processing, not kept entirely in the browser. They stay in that user's session state and are not written into shared model/data files or Streamlit's process-wide resource/data caches. A separate session must provide its own inputs. Session upload is not a license grant: the uploader/operator must be authorized to process the files, and public embedding/publication is a different use. Do not describe the upload form as a completed public forecasting deployment.
+
+### Small model-only bundle
+
+```text
+artifacts/model_only_bundle.zip
+Size: 241936 bytes (1410793 bytes uncompressed)
+SHA-256: 8b2a459d08540a9e6c65ae13c13045e52018741d02357b765928c1ac6816999f
+Members: models/ebm_optimized.pkl, models/ngboost_optimized.pkl,
+         models/ngboost_probabilistic.pkl, models/calibration.json
+Historical CSV / feature rows / predictions: excluded
+```
+
+Every member must match the trusted committed deployment manifest before pickle loading. Uploads cannot introduce arbitrary serialized models. The bundle and its checksum sidecar remain local and ignored by Git. Rebuild to a fresh filename with:
+
+```powershell
+.\.venv\Scripts\python.exe src/deployment/model_bundle.py --output artifacts/model_only_bundle_new.zip
+```
+
+See [MODEL_ARTIFACTS.md](MODEL_ARTIFACTS.md) for the model-publication evidence and scope. No public model upload is performed or declared authorized merely because the CSV was removed.
+
+### Optional official-source mode, when applicable terms allow it
+
+The runtime reuses the existing `extract_dashboard_data.py` and `clean_dcs_data.py` in an isolated workspace. It pins the official payload SHA-256, normalizes only generated CSV line endings to the frozen CRLF convention, and verifies the exact historical CSV checksum before use. It never accepts newer/different data silently. The verified CSV is cached by content hash under `.cache/agromargin/history/`; repeated uses do not fetch the endpoint again. A process lock avoids duplicate concurrent reconstruction in one app process. Corrupt caches fail verification. Uploads never enter that shared source cache.
+
+The public app calls this path only if `official_source_use_confirmed = true`; the check happens before even a cached dataset is returned and before a cached app resource is reused. Leave it false while applicable official-source processing/display terms are unresolved. A successful technical download is not permission.
+
+Once the operator has actually confirmed the relevant source-use rights and the model-delivery rights, the exact **alternative** configuration is:
+
+```toml
+[deployment]
+dataset_mode = "dcs"
+official_source_use_confirmed = false # change only after applicable use is confirmed
+model_artifact_use_confirmed = false # independent model-hosting/use confirmation
+model_bundle_url = "" # real direct HTTPS URL to the approved model-only ZIP
+model_bundle_sha256 = "8b2a459d08540a9e6c65ae13c13045e52018741d02357b765928c1ac6816999f"
+# model_bundle_token = "OPTIONAL_PRIVATE_HOST_READ_TOKEN"
+public_data_permission_confirmed = false # legacy full CSV-bundle delivery is not used here
+```
+
+With both applicable confirmations actually true and a valid hosted model bundle, this path enables automatic source-based forecasting. The values above intentionally leave it disabled until those conditions are met. Models can alternatively be pre-provisioned by an authorized operator. GitHub Releases is a simple free model-only host after rights are confirmed; an authorized private host/read token is also supported. No host is needed for the upload demonstration.
+
+The original full CSV-bundle path remains available with `dataset_mode = "local"` and its existing `artifact_url`/`artifact_sha256`/`artifact_token` settings. The remainder of this guide documents that legacy release path and its rights gate; it is not required for the recommended upload demonstration.
+
+### Alternative verification commands
+
+```powershell
+.\.venv\Scripts\python.exe -m pytest -q
+.\.venv\Scripts\python.exe src/deployment/alternative_smoke.py --check-dcs
+# Optional actual browser upload/session-isolation smoke (local Playwright/Chrome):
+.\.venv\Scripts\python.exe scripts/deployment_upload_smoke.py
+```
+
+`--check-dcs` explicitly evaluates fresh source reconstruction in a temporary local workspace and verifies a second cache access without a network request. It does not set a public permission flag. The same check runs under Linux against the production dependencies; uploaded-service forecasts and all eight pages are exercised, with a second independent session receiving no history or forecasts. Existing release/model/evaluation checksums are retained. Local/WSL/browser checks do not assert that an unspecified public Cloud URL was independently tested.
+
+Verification on 2 December 2026: the full suite passes **90 tests** (all prior 76 plus 14 regressions); the independent subset passes **56 tests**. Windows and Linux both reconstruct the exact frozen dataset and avoid network access on the second cache read. Linux production inference covers all 24 vegetables and all eight upload pages. A real Chrome test in a source-only checkout uploads both files, visits all eight pages, verifies a separate browser session starts empty, and confirms uploads are not installed into shared CSV/model paths. The original full production archive also passes its checksum/member checks and eight-page smoke test. Models were not retrained, and all 23 protected model/evaluation files plus the frozen CSV retain their original hashes.
+
 **Current gate:** the user reports a Community Cloud instance displaying the missing-artifact/permission message. Its public URL has not been supplied or independently verified. The clean Git checkout lacks five ignored inference files. Data-backed startup remains blocked until applicable public-display/delivery permission and an approved download are confirmed. See [rights evidence](DATA_REUSE_EVIDENCE.md) and [dataset card](DATASET_CARD.md). Do not set the permission flag merely to suppress the error.
 
 ## Exact Cloud settings
@@ -20,7 +96,7 @@ The official [deployment guide](https://docs.streamlit.io/deploy/streamlit-commu
 
 ## Dependencies
 
-Production direct pins: Streamlit 1.68.0, pandas 2.3.3, NumPy 2.5.5, SciPy 1.18.1, scikit-learn 1.9.1, interpret-core 0.7.8, NGBoost 0.6.1, joblib 1.6.0, CloudPickle 3.1.3 and Plotly 7.2.0. These match the existing trusted serialization environment. Do not downgrade packages to make an installation appear successful. `interpret-core` supplies the `interpret` package without the full optional explanation/server stack. Some scientific packages, including Matplotlib/lifelines, remain transitive NGBoost requirements even though the dashboard does not call their training APIs.
+Production direct pins: Streamlit 1.68.0, pandas 2.3.3, NumPy 2.5.5, SciPy 1.18.1, scikit-learn 1.9.1, interpret-core 0.7.8, NGBoost 0.6.1, joblib 1.6.0, CloudPickle 3.1.3, Plotly 7.2.0 and JSON5 0.17.3. The original serialization pins are preserved; JSON5 supports the existing extraction pipeline. Do not downgrade packages to make an installation appear successful. `interpret-core` supplies the `interpret` package without the full optional explanation/server stack. Some scientific packages, including Matplotlib/lifelines, remain transitive NGBoost requirements even though the dashboard does not call their training APIs.
 
 - `requirements.txt`: production inference and dashboard.
 - `requirements-training.txt`: production plus plotting, extraction and preparation dependencies.
@@ -103,7 +179,7 @@ SHA-256: 17d4dc5280ca97ddfa796c0188c9034a2ab847877a8d1f0b0ec62972856a92aa
 Members: 23; all match artifacts/deployment_manifest.json
 ```
 
-The `delivery_smoke.py` check creates an isolated source checkout, proves that its required-file screen appears, privately installs the actual verified archive, then exercises inference and all eight pages. It never asserts public permission or uploads any artifact. The repaired suite passed **76 tests, zero failures/skips**, retaining all original 63 tests and adding 13 delivery/security regressions. Original model and frozen evaluation checksums remain unchanged.
+The `delivery_smoke.py` check creates an isolated source checkout, verifies its upload screen appears without inference inputs, privately installs the actual verified archive, then exercises inference and all eight pages. It never asserts public permission or uploads any artifact. The prior suite of **76 tests** is retained, with 14 further source/cache/model-bundle/session regressions added. Original model and frozen evaluation checksums remain unchanged.
 
 ### Free hosting choice and exact secrets
 
@@ -139,7 +215,7 @@ There is no honest, already-working public download URL to provide before an aut
 
 On 2 December 2026, a fresh official endpoint request returned HTTP 200 and **3,939,917 bytes**, SHA-256 `3e9b2b4f24a7df96d76d48d5681a86e236761317c75dfc3183471de75ca5f4bd`. Replaying the existing quote-aware extraction and preprocessing in an isolated Windows workspace produced the exact frozen **11,232-row, 24-variety** CSV, SHA-256 `8d4c922a761115bf4defb6fbfc0dc8cd5fa285107cdf2fc8defbf308312821d7`. Release files and evaluations were not overwritten. Metadata is saved locally in `reports/dcs_startup_probe.json`.
 
-This demonstrates **technical reconstruction today**, not a reuse license. Downloading directly avoids distributing our CSV inside a release asset, but the Cloud host would still store/process/display the data. The official dashboard reserves rights and the reviewed microdata policy does not license these aggregate tables. No applicable grant for this public use was established. Direct download is therefore not enabled as a bypass.
+This demonstrates **technical reconstruction today**, not a reuse license. Downloading directly avoids distributing our CSV inside a release asset, but the Cloud host would still store/process/display the data. The official dashboard reserves rights and the reviewed microdata policy does not license these aggregate tables. No applicable grant for this public use was established. The optional direct-download implementation is therefore gated separately by `official_source_use_confirmed`, as described above; it is not enabled as a bypass.
 
 A future approved direct-source implementation must pin/check the source payload and exact output bytes, bound network access, use the existing safe parser rather than evaluate JavaScript, handle publisher schema/availability changes and reproduce the frozen CSV's CRLF serialization on Linux. JSON5 is a training/extraction dependency, not currently part of the production environment. The three model bundles and calibration still require authorized delivery. Silently using a newer payload would invalidate the frozen release contract. The safest current course is a local demonstration plus published source/provenance links while permission is resolved.
 

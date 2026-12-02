@@ -5,6 +5,9 @@
 /reports/deployment_diagnosis.json
 /reports/dcs_startup_probe.json
 /reports/delivery_smoke/
+/.cache/
+/reports/alternative_deployment/
+/artifacts/model_only*.json
 /data/publication/
 /reports/deployment_baseline.json
 /reports/deployment_validation.json

@@ -1,4 +1,4 @@
-"""Exercise all eight pages, or a clean clone's explicit missing-artifact screen."""
+"""Exercise all eight pages, or a clean clone's session-upload startup screen."""
 import argparse
 import sys
 from pathlib import Path
@@ -18,9 +18,11 @@ def main():
     if app.exception:
         raise RuntimeError('Dashboard startup raised an exception')
     if args.expect_missing:
-        if not app.error or app.sidebar.radio:
-            raise RuntimeError('Expected explicit missing-artifact startup screen')
-        print('Clean-clone startup error screen verified; inference integration was not run.')
+        if app.sidebar.radio or not any('Upload-based university demonstration' in item.value for item in app.info):
+            raise RuntimeError('Expected explicit upload demonstration screen without automatic forecasts')
+        if len(app.get('file_uploader')) != 2:
+            raise RuntimeError('Expected separate CSV and trusted model-only ZIP inputs')
+        print('Clean-clone session-upload screen verified; automatic public inference was not run.')
         return
     if app.error:
         raise RuntimeError('Dashboard startup reported a required resource failure')

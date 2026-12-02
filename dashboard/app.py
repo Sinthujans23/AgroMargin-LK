@@ -1,6 +1,7 @@
 import sys
 from pathlib import Path
 import json
+import copy
 
 import numpy as np
 import pandas as pd
@@ -39,6 +40,24 @@ def load_service():
         provision_if_needed(settings, ROOT)
     require_artifacts(ROOT)
     return ForecastService()
+
+
+def deployment_settings():
+    try:
+        return dict(st.secrets.get('deployment', {}))
+    except FileNotFoundError:
+        return {}
+
+
+@st.cache_resource
+def load_official_service(_settings):
+    from src.deployment.dataset import official_history
+    from src.deployment.model_bundle import provision_models
+    # _settings is never displayed/logged. A verified cached snapshot is reused
+    # on disk, but the explicit public-use gate is checked first on startup.
+    history_bytes = official_history(_settings, ROOT)
+    provision_models(_settings, ROOT)
+    return ForecastService(history_bytes=history_bytes, history_source='official_dcs')
 
 
 @st.cache_data
@@ -88,13 +107,36 @@ def chart(fig):
 
 
 try:
-    service = load_service()
+    settings = deployment_settings()
+    default_mode = 'local' if (ROOT/'data/processed/vegetables_2017_2026.csv').is_file() or settings.get('public_data_permission_confirmed') is True else 'upload'
+    dataset_mode = settings.get('dataset_mode', default_mode)
+    if dataset_mode == 'upload' or '_demo_service' in st.session_state:
+        from src.deployment.demo import upload_service
+        service = upload_service()
+    elif dataset_mode == 'dcs':
+        if settings.get('official_source_use_confirmed') is not True:
+            raise ValueError('Official-source public processing/display permission is not confirmed; use session upload mode.')
+        service = load_official_service(settings)
+    elif dataset_mode == 'local':
+        service = load_service()
+    else:
+        raise ValueError('dataset_mode must be upload, dcs or local')
 
 except Exception as error:
 
     st.error('Forecasting cannot start because required release artifacts or compatible dependencies are unavailable.')
     st.error(str(error) if isinstance(error, (ValueError, FileNotFoundError)) else 'Check release files and production requirements using src/deployment/validate.py.')
-    st.info('See DEPLOYMENT.md for approved artifact delivery. This app never substitutes fabricated forecasts.')
+    st.info('See DEPLOYMENT.md for approved artifact delivery, or use authorized files for a private session demonstration below.')
+    from src.deployment.demo import upload_service
+    service = upload_service()
+
+upload_demo = service.history_source == 'session_upload'
+
+from src.deployment.artifacts import CORE, inventory
+resource_failures = [row['path'] for row in inventory(ROOT)
+                     if row['required'] and row['path'] not in CORE and row['status'] != 'verified']
+if resource_failures:
+    st.error('Required dashboard resource integrity failed: ' + ', '.join(resource_failures))
     st.stop()
 
 
@@ -205,11 +247,20 @@ def get_forecast(code, confidence=90):
 
 
 @st.cache_data(show_spinner=False)
-def cached_forecast(code, confidence=90):
+def cached_public_forecast(code, confidence=90):
     return service.forecast(code, confidence=confidence)
 
 
-@st.cache_data(show_spinner=False)
+def cached_forecast(code, confidence=90):
+    if upload_demo:
+        cache = st.session_state.setdefault('_demo_forecasts', {})
+        key = (code, confidence)
+        if key not in cache:
+            cache[key] = service.forecast(code, confidence=confidence)
+        return copy.deepcopy(cache[key])
+    return cached_public_forecast(code, confidence)
+
+
 def forecast_table():
 
     rows = []
@@ -979,8 +1030,14 @@ elif page == "Data & MLOps":
                   'Release source commit': manifest['git_commit']})
         try:
             integrity = pd.DataFrame(inventory(ROOT))
+            if service.history_source in {'session_upload', 'official_dcs'}:
+                integrity.loc[integrity.path.eq('data/processed/vegetables_2017_2026.csv'), 'status'] = (
+                    'verified (session upload)' if upload_demo else 'verified (official checksum cache)')
+            if service.models_source == 'session_bundle':
+                from src.deployment.model_bundle import MODEL_PATHS
+                integrity.loc[integrity.path.isin(MODEL_PATHS), 'status'] = 'verified (session model bundle)'
             mandatory = integrity[integrity.required]
-            st.metric('Required artifact integrity', 'Verified' if mandatory.status.eq('verified').all() else 'Attention required')
+            st.metric('Required artifact integrity', 'Verified' if mandatory.status.str.startswith('verified').all() else 'Attention required')
             st.dataframe(integrity, hide_index=True, width='stretch')
         except (ValueError, KeyError) as exc:
             st.error(f'Invalid release manifest: {exc}')

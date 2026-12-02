@@ -57,7 +57,7 @@ python -m venv .venv-production
 .\.venv-production\Scripts\python.exe -m streamlit run dashboard/app.py
 ```
 
-A clean clone lacks ignored model/data files; install the approved local bundle before inference, as described in [DEPLOYMENT.md](DEPLOYMENT.md). Without required files the app shows an explicit startup error. It never invents replacement data. Models/data are cached, forecasts are cached and all model bytes/dependency pins are checked before trusted deserialization. Root `requirements.txt` has ten pinned direct runtime dependencies, including CloudPickle for serialization; training, development, CI and MLflow requirements are separate. `requirements-original-windows.txt` retains the earlier full environment for reference. Optional scientific dependencies required transitively by NGBoost are retained by the resolver.
+A clean clone opens the session-upload demonstration; supply the original frozen CSV and trusted model-only ZIP as described in [DEPLOYMENT.md](DEPLOYMENT.md). It never invents replacement data. Upload inputs and forecasts stay in that user's session; approved automatic-source inputs use a separate verified cache. All model bytes/dependency pins are checked before trusted deserialization. Root `requirements.txt` has eleven pinned direct runtime dependencies, including CloudPickle for serialization and JSON5 for optional source extraction; training, development, CI and MLflow requirements are separate. `requirements-original-windows.txt` retains the earlier full environment for reference. Optional scientific dependencies required transitively by NGBoost are retained by the resolver.
 
 Latest observed period: **2026-09-W4**. Snapshot forecast period: **2026-10-W1**. This is **not live December 2026 pricing**.
 
@@ -101,6 +101,10 @@ The original 46 tests are retained, with added artifact/manifest/config/import/d
 GitHub Actions separates independent tests, Linux production installation/clean-clone startup, and manually authorized full artifact integration. The clean-clone job verifies the missing-artifact screen, not inference. The integration job requires a provisioned ephemeral Linux runner and authorized model/data inputs; otherwise it is skipped, not passed. See [DEPLOYMENT.md](DEPLOYMENT.md) for exact configuration. Actual hosted status must be checked on the commit's Actions run.
 
 ## Public deployment preparation
+
+The simplest current assignment demonstration is **session upload mode**, requiring no artifact host or claimed public data permission. Set `[deployment] dataset_mode = "upload"` in Streamlit secrets, then upload the original frozen CSV and `artifacts/model_only_bundle.zip` (241,936 bytes) through the app. All eight pages use session-held, checksum-verified inputs and a session-only forecast cache. This is an upload-based demonstration, not automatic public forecasting. See [DEPLOYMENT.md](DEPLOYMENT.md) for exact steps and [MODEL_ARTIFACTS.md](MODEL_ARTIFACTS.md) for model-publication scope.
+
+An optional permission-gated DCS mode now reconstructs the dataset using the existing extraction/preprocessing scripts, verifies both source and frozen CSV hashes, and caches the verified result. It remains off until applicable public source-use rights are confirmed. Models are delivered independently through a four-file ZIP or user upload. Model-only publication is not automatically declared cleared.
 
 ```powershell
 .\.venv\Scripts\python.exe src/deployment/prepare_release.py
