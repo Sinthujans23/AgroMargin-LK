@@ -1,159 +1,133 @@
 # AgroMargin-LK
 
-An Explainable and Probabilistic Market Intelligence
-System for Sri Lankan Vegetable Supply Chains.
+Explainable and probabilistic forecasting of Sri Lankan vegetable **retail** prices, with an eight-page Streamlit dashboard and a verified local MLOps workflow. This is an academic research system built for CM3720, Faculty of Information Technology, University of Moratuwa.
 
-## Project Overview
+## Why this matters
 
-AgroMargin-LK forecasts vegetable retail prices and quantifies
-market uncertainty with explainable and probabilistic models.
+Vegetable-price volatility affects household food budgets and supply-chain planning in Sri Lanka. AgroMargin-LK makes historical price movements, one-reporting-period forecasts, uncertainty and model explanations accessible together. It does not estimate farmer profit: retail prices do not capture farm-gate receipts, production costs or transport margins. DCS collection covers specified Colombo-area markets; the snapshot should not be presented as a nationwide price guarantee.
 
-## Data Source
+## Data and provenance
 
-Department of Census and Statistics, Sri Lanka (DCS).
+Source: [Department of Census and Statistics, Sri Lanka, Weekly Retail Prices](https://www.statistics.gov.lk/DashBoard/Prices/). The processed snapshot contains **11,232 rows, 24 varieties and 468 reporting slots**, from **2017-01-W1 through 2026-09-W4**. There are 10,983 available prices and 249 missing prices. The two categories contain 15 Low Country and 9 Up Country vegetable varieties. Units are LKR per kilogram. Source metadata, missingness reasons and original reporting labels are preserved.
 
-- Discovered official reports: 327
-- Processed vegetable snapshot: January 2017 - September 2026
-- Dataset construction: completed locally; 11,232 records, 24 varieties
+The extraction scripts parse the official structured dashboard payload and validate joins/keys; cleaning retains missing prices and records provenance. See [DATASET_CARD.md](DATASET_CARD.md) for all 16 columns, collection context, quality, extraction, limitations and the local publication candidate's checksum. [DATA_REUSE_EVIDENCE.md](DATA_REUSE_EVIDENCE.md) records the official sources reviewed. **Redistribution and public-display permission remain unverified.** The CSV, models and data-containing bundles stay local and ignored by Git. The public application URL is https://agromargin-lk.streamlit.app/; it was checked in a fresh browser on 5 December 2026, with all eight pages loading. This does not grant or establish dataset reuse permission.
 
-Official source:
-https://www.statistics.gov.lk/InflationAndPrices/StaticalInformation/RetailPrices
-
-## Machine Learning Models
-
-- Explainable Boosting Machine (EBM)
-- Natural Gradient Boosting (NGBoost)
-- Baseline regression models
-
-## Technologies
-
-- Python
-- Pandas and NumPy
-- Scikit-learn
-- InterpretML
-- NGBoost
-- MLflow
-- Streamlit
-- GitHub Actions
-
-## Current Progress
-
-- [x] Project initialization
-- [x] Python environment setup
-- [x] Official data source discovery
-- [x] Historical report manifest generation
-- [x] Dataset extraction and validation
-- [x] Feature engineering
-- [x] Model training and evaluation
-- [x] Explainable AI
-- [x] MLOps pipeline (verified locally)
-- [ ] Application deployment
-
-## Academic Context
-
-CM3720 - Machine Learning
-Faculty of Information Technology
-University of Moratuwa
-
-## Project Status
-
-Implemented and verified locally. Public deployment remains unverified.
-
-## Implemented release and data
-
-The dashboard forecasts one reporting period ahead for 24 vegetable varieties using optimized EBM (explanations), optimized NGBoost (point forecasts) and a separate probabilistic NGBoost (intervals/distributions). Prices are retail LKR/kg, not farmer profits or live market data.
-
-The authoritative `artifacts/model_manifest.json` records actual dataset reporting periods, counts, source URLs, content version, dependency versions, artifact sizes and SHA-256 hashes. Dataset source: [DCS prices dashboard](https://www.statistics.gov.lk/DashBoard/Prices/Prices_Data.php). Official attribution does not grant redistribution rights; no explicit dataset redistribution permission has been established.
-
-Training uses years through 2024, validation uses 2025 and the frozen test uses January–September 2026. Features shift prices before rolling calculations and preserve missing reporting periods. Evaluation uses observed earlier prices to predict the next reporting period, including earlier held-out observations for later test lags; it is not a recursive forecast of all 2026 from December 2025. Preprocessors fit on training data. Model selection and calibration reused validation data: calibration is **not independent**.
-
-## MLOps architecture
+## System architecture
 
 ```text
-Official DCS snapshot -> data validation -> lag/rolling features -> chronological splits
- -> baseline training -> EBM/NGBoost optimization -> validation calibration
- -> frozen test evaluation + explainability
- -> retrospective MLflow SQLite tracking + trusted pyfunc registry
- -> checksum release manifest -> offline feature drift -> pytest evidence
- -> dashboard Data & MLOps page + deployment inventory
+Official DCS payload -> extraction / cleaning -> validated historical snapshot
+ -> lag and shifted rolling features -> chronological train / validation / test
+ -> baselines + EBM + NGBoost -> validation optimization / uncertainty calibration
+ -> frozen test evaluation + global/local explanations
+ -> retrospective MLflow tracking + registered model wrappers
+ -> release and deployment manifests + offline feature drift
+ -> cached Streamlit inference + checksum / dependency checks
 ```
 
-Verification checks existing artifacts without fitting models or regenerating frozen evaluation results. Model and final evaluation hashes are checked before and after the pipeline. The dashboard shows actual release/integrity/drift data and timestamped local evidence, with hosted CI/public deployment explicitly unverified.
+The feature table has **10,373 records**: 8,393 training records through 2024, 1,130 validation records in 2025 and 850 held-out test records in January–September 2026. Lag/rolling features use prior observations, preserve reporting gaps and exclude the current target. Preprocessors fit on training data. Test evaluation is rolling one-period forecasting with observed past prices, including earlier test observations for later lags; it is not an all-year recursive forecast from December 2025.
 
-## Environment and launch commands
+## Forecasting and actual evaluation
 
-Run from the repository root in PowerShell with the existing Python 3.13 environment:
+The **optimized EBM** models log returns with additive explanations and persistence blending. The **optimized NGBoost point model** learns residual prices and blends with the previous observed price. A separate **probabilistic NGBoost** learns log-return distributions for intervals and price-increase probabilities. Eight point-model results, including baselines/original models, are retained in [the frozen comparison](results/final_evaluation/final_model_comparison.csv).
+
+| Held-out model | MAE (LKR/kg) | RMSE | R² | MAPE (%) | WAPE (%) |
+|---|---:|---:|---:|---:|---:|
+| Optimized NGBoost | 29.6130 | 59.5442 | 0.9166 | 5.5816 | 6.2675 |
+| Optimized EBM | 30.0255 | 59.8093 | 0.9159 | 5.6430 | 6.3548 |
+| Naive previous price | 31.9435 | 67.4656 | 0.8930 | 5.9257 | 6.7607 |
+
+Primary NGBoost improves MAE by **7.30%** relative to Naive on this test snapshot. These are existing held-out results; deployment preparation does not retrain models or change evaluation outputs.
+
+## Explainability and uncertainty
+
+The dashboard provides EBM global term importance, shape functions and local contribution explanations, plus NGBoost permutation sensitivity. Price-scale contributions proportionally allocate EBM log-return effects; they are not causal effects or SHAP values. Correlated inputs limit causal interpretation.
+
+Empirical standardized-residual calibration uses 2025 validation data, which was also used for model selection: calibration is **not independent**. At the nominal 90% interval, observed test coverage is 94.24% before calibration and 94.47% afterward; mean width increases from 157.61 to 167.20 LKR and interval score from 201.09 to 204.28. Both versions are reported honestly in [the interval results](results/final_evaluation/probabilistic_evaluation.csv). Prediction intervals belong to the separate distribution model, not the blended primary point forecast; they are not guarantees. Price-increase probabilities remain uncalibrated.
+
+## Installation and local execution
+
+Use **Python 3.13** from the repository root. Exact inference versions preserve existing trusted model serialization compatibility.
 
 ```powershell
-.\.venv\Scripts\python.exe -m pip install -r requirements-mlops.txt
-.\.venv\Scripts\python.exe -m pip check
-.\.venv\Scripts\python.exe -m streamlit run dashboard/app.py
+# Production only: no MLflow server or training tools required at runtime.
+python -m venv .venv-production
+.\.venv-production\Scripts\python.exe -m pip install -r requirements.txt
+.\.venv-production\Scripts\python.exe -m pip check
+.\.venv-production\Scripts\python.exe src/deployment/validate.py --smoke
+.\.venv-production\Scripts\python.exe -m streamlit run dashboard/app.py
+```
+
+A clean clone opens the session-upload demonstration; supply the original frozen CSV and trusted model-only ZIP as described in [DEPLOYMENT.md](DEPLOYMENT.md). It never invents replacement data. Upload inputs and forecasts stay in that user's session; approved automatic-source inputs use a separate verified cache. All model bytes/dependency pins are checked before trusted deserialization. Root `requirements.txt` has eleven pinned direct runtime dependencies, including CloudPickle for serialization and JSON5 for optional source extraction; training, development, CI and MLflow requirements are separate. `requirements-original-windows.txt` retains the earlier full environment for reference. Optional scientific dependencies required transitively by NGBoost are retained by the resolver.
+
+Latest observed period: **2026-09-W4**. Snapshot forecast period: **2026-10-W1**. This is **not live December 2026 pricing**.
+
+## MLOps lifecycle
+
+```powershell
+# Existing development environment:
+.\.venv\Scripts\python.exe -m pip install -r requirements-dev.txt
+.\.venv\Scripts\python.exe src/mlops/pipeline.py --mode verify
+.\.venv\Scripts\python.exe src/mlops/create_model_manifest.py --verify
+.\.venv\Scripts\python.exe src/monitoring/data_drift.py
+.\.venv\Scripts\python.exe src/mlops/track_experiments.py --register-models
 .\.venv\Scripts\mlflow.exe ui --backend-store-uri sqlite:///mlflow.db --host 127.0.0.1 --port 5000
 ```
 
-Streamlit opens on `http://localhost:8501`; MLflow opens on `http://127.0.0.1:5000`. `requirements.txt` preserves the full original environment. `requirements-mlops.txt` supplies inference, monitoring, tracking and tests; `dashboard/requirements.txt` pins the installed inference dependencies beside the Cloud entrypoint. `requirements-ci.txt` supplies independent tests. Local `pip check` passes; Linux installation/loading still requires actual integration verification.
+MLflow experiment `AgroMargin-LK-Forecasting` contains **nine retrospective evaluation runs** for the current import, with test/validation metrics separated and actual configurations logged. Content fingerprints prevent duplicate finished imports. Three additional registry-packaging runs register wrappers preserving transformations/blending; native versus registered predictions are checked. SQLite and `mlartifacts/` remain local. The production app reads the sanitized verified `artifacts/experiment_summary.json`; it never imports MLflow or needs a tracking server.
 
-Models, raw/processed/feature data, databases, secrets and virtual environments are excluded from Git. A clean clone requires approved artifact delivery before the dashboard/full tests can run. Deserialize only trusted pickle files.
+`artifacts/model_manifest.json` describes release **1.0.0** and 13 research artifacts, including data/configs/features/splits, actual sizes and SHA-256 hashes, dependency versions and source Git identity. Its source commit/dirty flag records the original release preparation honestly. `artifacts/deployment_manifest.json` provides the smaller production contract, distinguishing mandatory inference/dashboard files from optional monitoring/shape resources. Training-only artifacts are not needed on the public host. A manifest mismatch fails verification; rebaselining is an explicit release action.
 
-## MLflow tracking and registration
+Offline monitoring compares training through 2024 with held-out 2026 across 24 inputs. PSI uses reference quantile bins/infinite tails and a missing/invalid bin; categorical PSI uses category unions. Constants and all-missing inputs are handled. Heuristic labels: stable <0.10, moderate 0.10–<0.25, significant >=0.25. Current counts: **3 stable, 4 moderate, 17 significant**. Numeric KS and missing-rate changes are reported. Time/seasonal shifts have descriptive context; serial dependence limits IID-based KS interpretations. **Drift alone does not prove degradation or trigger automatic retraining.**
 
-```powershell
-.\.venv\Scripts\python.exe src/mlops/track_experiments.py
-.\.venv\Scripts\python.exe src/mlops/track_experiments.py --register-models
-```
-
-Experiment `AgroMargin-LK-Forecasting` contains nine retrospective evaluation runs for unchanged source evidence: eight point models and one probabilistic NGBoost. Actual saved test/validation metrics use separate prefixes, including available MAE, RMSE, R2, MAPE, WAPE, SMAPE, MedianAE, Bias, improvement and timing metrics. Estimator/config hyperparameters are logged. Probability runs include calibrated/uncalibrated coverage, interval width/score, NLL, Brier score and calibration-validation summaries with their limitations.
-
-Input content fingerprints prevent duplicate finished imports. Failed imports can be retried. This is a sequential local importer, not a concurrent multi-writer service. SQLite metadata (`mlflow.db`) and `mlartifacts/` are local and ignored; retain both in backups. The installed MLflow 3.18 supports registration: wrappers preserve target transformations/blending and registered loading is compared against native inference. Three additional runs are tagged `artifact_packaging`; they are not evaluation runs. Model versions are reused by checksum. Pipeline registry checks run in a subprocess because MLflow prepends packaged source paths to Python's search path.
-
-## Model versioning and integrity
+Verification reuses trained models and protects model/frozen-result hashes. Optional full training executes in a new sibling workspace:
 
 ```powershell
-.\.venv\Scripts\python.exe src/mlops/create_model_manifest.py --verify
-# Explicitly establish a new baseline only after reviewing release changes:
-.\.venv\Scripts\python.exe src/mlops/create_model_manifest.py --version 1.0.1
-```
-
-The manifest records version, UTC timestamp, source Git commit, dirty-workspace flag, Python/dependency versions, dataset provenance/content version/periods/counts, names/roles, configuration references and actual sizes/checksums. It covers three release models, calibration, processed data, training configs, feature table and splits. The source commit is recorded honestly; the dirty flag means that commit alone does not reproduce workspace changes.
-
-Verification reuses the manifest and fails on mismatches rather than silently rebasing checksums. It detects missing files and same-size tampering. The forecasting service checks release model/data/calibration integrity before deserialization when a manifest exists. Training-only files can be absent on a dashboard-only host and appear missing in the full integrity table.
-
-## Drift monitoring
-
-```powershell
-.\.venv\Scripts\python.exe src/monitoring/data_drift.py
-```
-
-`results/monitoring/data_drift_report.csv` compares actual training features through 2024 with held-out 2026 features. Numeric PSI uses reference quantile bins with infinite tails; categorical PSI uses category unions. Missing, infinite and unparseable numeric values enter a separate missing bin. Constant/all-missing features are supported; probability floors are renormalized. Heuristic thresholds are **stable <0.10**, **moderate 0.10–<0.25**, **significant >=0.25**.
-
-The report includes numeric KS statistics/p-values, sample counts and missing-rate changes. Categorical KS is not applicable. `feature_drift.png` and `summary.json` provide visual/machine-readable evidence. Trend movement is expected by construction, month/week/cyclical shifts may reflect seasonal composition, product/category shifts need investigation and price features may reflect market movement. These context labels are hypotheses, not causal conclusions. KS p-values are descriptive because serial dependence/repeated products violate IID; no multiplicity-adjusted significance claim is made. **Drift alone does not prove degradation and never triggers automatic retraining.** Review actual performance, quality and impact together.
-
-## Reproducible pipeline and tests
-
-```powershell
-# Default: existing artifacts only, no training or frozen evaluation overwrite.
-.\.venv\Scripts\python.exe src/mlops/pipeline.py --mode verify
-# Independent tests without private release inputs.
-.\.venv\Scripts\python.exe -m pytest tests/test_mlops.py -m 'not integration' -q
-# Full suite, including all existing assertions and eight dashboard pages.
-.\.venv\Scripts\python.exe -m pytest -q
-# Optional training in a NEW isolated sibling workspace only:
 .\.venv\Scripts\python.exe src/mlops/pipeline.py --mode full --output-dir ..\AgroMargin-LK-training-new
 ```
 
-Full mode validates the processed snapshot, regenerates features/splits, trains baselines/original models, optimizes EBM/NGBoost, calibrates on validation, evaluates frozen choices, generates explanations, tracks, versions, monitors and tests in the new workspace. It does not redownload source data or overwrite this release. Full training was not rerun for this MLOps implementation. Local pipeline/test evidence is saved in ignored `results/mlops/pipeline_status.json` and `pytest.xml`.
+It validates the processed snapshot, rebuilds features/splits, trains/optimizes, calibrates, evaluates, explains, tracks, versions, monitors and tests there. It does not redownload data or overwrite this release. Full retraining was not performed during deployment preparation.
 
-New tests cover distributions/PSI thresholds/constants/missingness, report schemas, manifest/checksum validation and tampering, actual release integrity and MLflow idempotence. Existing artifact-dependent suites are marked `integration`; their assertions remain intact. CI syntax/independent tests run on Ubuntu/Python 3.13. A separate manual opt-in integration job needs repository variable `ENABLE_ARTIFACT_INTEGRATION=true`, an isolated ephemeral Linux runner labelled `agromargin-artifacts`, and runner environment `AGROMARGIN_ARTIFACT_ROOT` holding approved `models/` and `data/` trees. It verifies the committed manifest before loading models. Without that infrastructure it is skipped, **not passed**. Hosted CI success is unverified until a real Actions run is inspected. CI does not publish data/models or deploy the app.
-
-## Deployment preparation
+## Automated verification and CI
 
 ```powershell
-.\.venv\Scripts\python.exe src/mlops/deployment_readiness.py
-.\.venv\Scripts\python.exe src/mlops/prepare_deployment.py --output artifacts/deployment_bundle.zip
+.\.venv\Scripts\python.exe -m pytest -q
+.\.venv\Scripts\python.exe -m pytest tests/test_mlops.py tests/test_deployment.py -m 'not integration' -q
+.\.venv\Scripts\python.exe src/deployment/validate.py --smoke
+.\.venv\Scripts\python.exe src/deployment/smoke_app.py
 ```
 
-`reports/deployment_readiness.json` inventories actual required files/sizes/missing inputs, Linux/dependency concerns and delivery requirements. The local archive preserves repository-relative paths and has a SHA-256/size sidecar. It includes private verification inputs and is ignored by Git. No upload occurs. After permission is established, transfer through an access-controlled channel, extract into the intended checkout and verify the manifest before model loading. The inventory identifies the smaller dashboard delivery inputs too.
+The original 46 tests are retained, with added artifact/manifest/config/import/delivery/startup checks. Tests exercise all eight dashboard pages, optional monitoring failure and required-artifact failure. Windows protected pytest temporary directories may require execution with the appropriate local permissions; assertions must not be weakened to hide setup errors. Test temporary directories/caches are ignored.
 
-For free Streamlit Community Cloud, connect the intended GitHub repository/branch, select `dashboard/app.py` and choose Python 3.13 in Advanced settings. The dependency file beside the entrypoint takes precedence over root requirements. Ignored artifacts do not arrive with Git checkout: arrange authorized provisioning before startup. Keep credentials in platform secrets. Confirm suitable memory/CPU and actual Linux dependency/model loading. Public deployment is **not verified**; redistribution permission and verified artifact provisioning remain prerequisites.
+GitHub Actions separates independent tests, Linux production installation/clean-clone startup, and manually authorized full artifact integration. The clean-clone job verifies the missing-artifact screen, not inference. The integration job requires a provisioned ephemeral Linux runner and authorized model/data inputs; otherwise it is skipped, not passed. See [DEPLOYMENT.md](DEPLOYMENT.md) for exact configuration. Actual hosted status must be checked on the commit's Actions run.
 
-Official references: [deployment/Python settings](https://docs.streamlit.io/deploy/streamlit-community-cloud/deploy-your-app/deploy), [file organization](https://docs.streamlit.io/deploy/streamlit-community-cloud/deploy-your-app/file-organization), [secrets](https://docs.streamlit.io/deploy/streamlit-community-cloud/deploy-your-app/secrets-management), [resource limitations](https://docs.streamlit.io/deploy/streamlit-community-cloud/status).
+## Public deployment preparation
+
+### Verified live application
+
+Public app: https://agromargin-lk.streamlit.app/. Fresh-browser verification on 5 December 2026 returned HTTP 200 and confirmed all eight dashboard pages. The app shows the preserved 2026-09-W4 snapshot and forecasts 2026-10-W1; it is not a live December price feed. The processed CSV is publicly downloadable from the [v1.0.0 GitHub Release](https://github.com/Sinthujans23/AgroMargin-LK/releases/download/v1.0.0/vegetable_retail_prices_2017_2026.csv) (2,238,873 bytes; SHA-256 `8d4c922a761115bf4defb6fbfc0dc8cd5fa285107cdf2fc8defbf308312821d7`). The [production bundle](https://github.com/Sinthujans23/AgroMargin-LK/releases/download/v1.0.0/production_bundle_cloud.zip) is also public. Public availability does not establish DCS redistribution or display rights; applicable permission remains unverified.
+
+The automatic production path is now prepared as **Community Cloud + GitHub Releases v1.0.0**, using `dataset_mode = "release"`. One verified ZIP supplies the frozen CSV and all trained inference models, so visitors can select a vegetable directly. The existing 935,327-byte archive matches the latest manifest and is reused without rebuilding. [Release configuration](release/v1.0.0.json), [prepared notes](release/v1.0.0.md) and [exact automatic Cloud secrets](.streamlit/secrets.release.example.toml) are committed. Prepare the local CSV/card/checksum/upload set with `python src/deployment/prepare_publication.py`; this never uploads or regenerates trained models, evaluation results or release metadata.
+
+**The v1.0.0 release and dataset assets are publicly downloadable; applicable reuse rights remain unverified.** The automatic Cloud path uses the production bundle. Public availability does not prove permission to redistribute or display DCS data, and permission flags remain false pending a rights determination. [DEPLOYMENT.md](DEPLOYMENT.md) records the deployment check and evidence.
+
+For a local or permission-neutral demonstration, **session upload mode** remains available. Set `[deployment] dataset_mode = "upload"` in Streamlit secrets, then upload the original frozen CSV and `artifacts/model_only_bundle.zip` (241,936 bytes) through the app. All eight pages use session-held, checksum-verified inputs and a session-only forecast cache. See [DEPLOYMENT.md](DEPLOYMENT.md) for exact steps and [MODEL_ARTIFACTS.md](MODEL_ARTIFACTS.md) for model-publication scope.
+
+An optional permission-gated DCS mode now reconstructs the dataset using the existing extraction/preprocessing scripts, verifies both source and frozen CSV hashes, and caches the verified result. It remains off until applicable public source-use rights are confirmed. Models are delivered independently through a four-file ZIP or user upload. Model-only publication is not automatically declared cleared.
+
+```powershell
+.\.venv\Scripts\python.exe src/deployment/prepare_publication.py
+.\.venv\Scripts\python.exe -m pytest -q
+```
+
+The production core totals **3,649,666 bytes**. The dashboard bundle excludes Random Forest, original training models, feature splits and local databases. Preparation creates a local-only publication CSV and checksum metadata; it does not upload anything. The app supports HTTPS artifact delivery only after an explicit permission gate, with archive and per-file integrity checks. Credentials belong in platform secrets.
+
+Exact Cloud target: repository `Sinthujans23/AgroMargin-LK`, branch `feature/cloud-deployment`, entrypoint `dashboard/app.py`, Python **3.13**, root `requirements.txt`. Follow [DEPLOYMENT.md](DEPLOYMENT.md) for rights evidence and platform configuration. **The public app and release assets are accessible; applicable redistribution/public-display permission remains unresolved.**
+
+## Known limitations
+
+- Historical, geographically scoped retail snapshot; no weather, supply-chain or farm-cost inputs.
+- Missing prices and a source collection-frame change can affect interpretation.
+- Small chronological test snapshot does not establish future performance.
+- Calibration reuses selection data; intervals/probabilities are imperfect and not guarantees.
+- Explanations and drift context are descriptive, not causal findings.
+- Local/WSL success does not establish Community Cloud uptime, available memory or successful public publication.

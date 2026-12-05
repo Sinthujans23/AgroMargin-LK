@@ -1,0 +1,6 @@
+-r requirements.txt
+# Offline training, visualization and official-source extraction tools.
+matplotlib==3.11.2
+requests==2.34.2
+beautifulsoup4==4.15.0
+pdfplumber==0.11.11

@@ -1,5 +1,6 @@
 import sys
 import json
+import io
 
 from pathlib import Path
 
@@ -35,45 +36,29 @@ from ebm_explainer import explain_prediction
 
 class ForecastService:
 
-    def __init__(self):
+    def __init__(self, history_bytes=None, model_bytes=None, history_source='session_upload'):
 
-        manifest_path = ROOT / 'artifacts/model_manifest.json'
-        if manifest_path.exists():
-            # Verify before deserializing locally trusted pickle bundles.
-            sys.path.insert(0, str(ROOT))
-            from src.mlops.create_model_manifest import verify_manifest
-            manifest = json.loads(manifest_path.read_text(encoding='utf-8'))
-            # A dashboard bundle need not include training-only feature files.
-            required_roles = {'explainable_point_forecast', 'primary_point_forecast',
-                              'predictive_distribution', 'interval_calibration', 'processed_dataset'}
-            checked = verify_manifest(manifest)
-            release_paths = {a['path'] for a in manifest['artifacts'] if a['role'] in required_roles}
-            if any(r['status'] != 'verified' for r in checked if r['path'] in release_paths):
-                raise ValueError('Release artifact integrity failed before model loading')
-
-        self.history = pd.read_csv(
-            ROOT /
-            "data/processed/vegetables_2017_2026.csv"
-        )
-
-        self.ebm = joblib.load(
-            MODEL_DIR / "ebm_optimized.pkl"
-        )
-
-        self.ngboost = joblib.load(
-            MODEL_DIR / "ngboost_optimized.pkl"
-        )
-
-        self.probabilistic = joblib.load(
-            MODEL_DIR / "ngboost_probabilistic.pkl"
-        )
-
-        with open(
-            MODEL_DIR / "calibration.json",
-            encoding="utf-8"
-        ) as file:
-
-            self.calibration = json.load(file)
+        sys.path.insert(0, str(ROOT))
+        from src.deployment.artifacts import require_artifacts
+        from src.deployment.dataset import validate_history_bytes
+        from src.deployment.model_bundle import installed_model_payloads, verify_model_payloads, require_model_compatibility
+        # Fail closed on missing manifests, modified bytes or incompatible pins.
+        # Only inference files are needed here; dashboard resources are checked by the app.
+        if history_bytes is None:
+            require_artifacts(ROOT, core_only=True)
+            history_bytes = (ROOT/'data/processed/vegetables_2017_2026.csv').read_bytes()
+            self.history_source = 'local_release'
+        else:
+            self.history_source = history_source
+        self.history = validate_history_bytes(history_bytes, ROOT)
+        require_model_compatibility(ROOT)
+        payloads = installed_model_payloads(ROOT) if model_bytes is None else verify_model_payloads(model_bytes, ROOT)
+        self.models_source = 'installed_release' if model_bytes is None else 'session_bundle'
+        # Every byte is checked against trusted metadata before pickle loading.
+        self.ebm = joblib.load(io.BytesIO(payloads['models/ebm_optimized.pkl']))
+        self.ngboost = joblib.load(io.BytesIO(payloads['models/ngboost_optimized.pkl']))
+        self.probabilistic = joblib.load(io.BytesIO(payloads['models/ngboost_probabilistic.pkl']))
+        self.calibration = json.loads(payloads['models/calibration.json'].decode('utf-8'))
 
     def forecast(
         self,

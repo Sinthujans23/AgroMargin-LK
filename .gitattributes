@@ -1,0 +1,16 @@
+# Deployment hashes describe exact bytes. Git must not rewrite these resources
+# between Windows preparation and Linux checkout; no evaluation values change.
+* whitespace=blank-at-eol,blank-at-eof,space-before-tab,cr-at-eol
+artifacts/*.json -text
+reports/vegetable_data_quality.csv -text
+results/eda/price_volatility.csv -text
+results/explainability/ebm_global_importance.csv -text
+results/explainability/ngboost_permutation_importance.csv -text
+results/final_evaluation/final_model_comparison.csv -text
+results/final_evaluation/probabilistic_evaluation.csv -text
+results/final_evaluation/vegetable_wise_metrics.csv -text
+results/monitoring/data_drift_report.csv -text
+results/monitoring/summary.json -text
+results/models/*config.json -text
+*.pkl binary
+*.png binary
