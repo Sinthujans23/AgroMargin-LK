@@ -1,6 +1,6 @@
 # DCS Sri Lanka vegetable retail prices, 2017–2026
 
-**v1.0.0 candidate: technically validated and prepared locally; public redistribution and app-use permission unverified. No dataset license is assigned.**
+**Public asset status checked 5 December 2026:** the CSV is publicly downloadable from the [v1.0.0 GitHub Release](https://github.com/Sinthujans23/AgroMargin-LK/releases/download/v1.0.0/vegetable_retail_prices_2017_2026.csv). Its release asset size is 2,238,873 bytes. **Applicable DCS redistribution and public-display permission remains unverified; no dataset license is assigned.** Public availability is not evidence of permission.
 
 ## Source and collection
 
@@ -12,7 +12,7 @@ The official dashboard describes collection from 14 markets/economic centres thr
 
 The project downloaded the DCS dashboard payload as `Prices_Data.js`. `src/ingestion/extract_dashboard_data.py` parses the `prices`, `pip` and `uvbl` JavaScript arrays with a quote-aware bracket scanner and JSON5, rather than evaluating JavaScript. `src/preprocessing/clean_dcs_data.py` melts wide tables, joins product metadata and unavailable-price reasons by validated keys, normalizes source reporting labels (including the documented `Auge` spelling), parses numeric prices, converts nonfinite/nonpositive values to missing, derives units and adds provenance. Vegetable rows are selected from the two official vegetable categories. Missing prices are retained; no future-price interpolation is used.
 
-Reproduce locally using the source extraction/preprocessing scripts and authorized source inputs. The publication candidate is an exact byte copy of the validated processed vegetable CSV, preserving all original processed columns and missing values. Preparation does not imply permission to redistribute it.
+Reproduce locally using the source extraction/preprocessing scripts and authorized source inputs. The released publication CSV was prepared as an exact byte copy of the validated processed vegetable CSV, preserving all original processed columns and missing values. Its appearance as a public release asset does not establish permission to redistribute it.
 
 From the repository root, with source access permitted, the reproduction sequence is:
 
@@ -24,7 +24,7 @@ From the repository root, with source access permitted, the reproduction sequenc
 .\.venv\Scripts\python.exe src/features/split_dataset.py
 ```
 
-The first command retrieves the publisher's current payload, which can differ from this frozen snapshot. Exact snapshot reproduction requires the authorized original payload or processed file with the checksum below. Run regeneration in a separate workspace: it can overwrite generated data and must not silently rebaseline this release. For the final frozen candidate, use `python src/deployment/prepare_publication.py`; it verifies the existing model/deployment manifests, copies the CSV byte for byte and stages local release assets without regenerating metadata or performing any upload. The optional runtime DCS reconstruction was independently verified on Windows and Linux, with exact payload/CSV hashes and a verified cache; it remains permission-gated.
+The first command retrieves the publisher's current payload, which can differ from this frozen snapshot. Exact snapshot reproduction requires the authorized original payload or processed file with the checksum below. Run regeneration in a separate workspace: it can overwrite generated data and must not silently rebaseline this release. For the frozen candidate, `python src/deployment/prepare_publication.py` verifies the existing model/deployment manifests and copies the CSV byte for byte. The optional runtime DCS reconstruction was independently verified on Windows and Linux, with exact payload/CSV hashes and a verified cache; it remains permission-gated.
 
 ## Coverage and quality
 
@@ -69,7 +69,7 @@ There are 245 missing raw prices; four additional nonpositive/invalid prices bec
 
 Local file: `data/publication/vegetable_retail_prices_2017_2026.csv` (ignored by Git). Size: **2,238,873 bytes**, UTF-8 CSV with frozen CRLF line endings. SHA-256: `8d4c922a761115bf4defb6fbfc0dc8cd5fa285107cdf2fc8defbf308312821d7`. The adjacent JSON records counts, columns, source hash and the blocked publication status. Recheck/stage with `python src/deployment/prepare_publication.py`. It refuses to overwrite a differing publication copy. The original processed file is never rewritten.
 
-The [v1.0.0 release configuration](release/v1.0.0.json) names a standalone CSV asset and the separate full production ZIP. The ZIP contains the same bytes under the runtime path `data/processed/vegetables_2017_2026.csv`; the standalone publication filename must not replace that internal path. `release_manifest.json` and `SHA256SUMS.txt` in the ignored local staging directory describe the actual upload set. No public release/download is claimed, and no CSV is pushed into Git history. Do not upload the CSV or data-containing archives until applicable rights and any required notices are documented. See [DEPLOYMENT.md](DEPLOYMENT.md) for the exact public release and automatic app steps.
+The [v1.0.0 release](https://github.com/Sinthujans23/AgroMargin-LK/releases/tag/v1.0.0) currently exposes the CSV as a separate asset and also includes a production ZIP containing the data under `data/processed/vegetables_2017_2026.csv`. The standalone CSV download is linked above. The release was checked through GitHub's public API and a byte-range download probe; see `deliverables/evidence/release_asset_verification.json`. This confirms availability only. The source repository still excludes the CSV from Git history. See [DEPLOYMENT.md](DEPLOYMENT.md) for the app setup and rights context.
 
 ## Intended uses and limitations
 
@@ -79,4 +79,4 @@ Suitable for academic study of historical retail prices, one-period forecasting,
 
 Suggested attribution: “Source: Department of Census and Statistics, Sri Lanka, Weekly Retail Prices dashboard; processed research derivative prepared by AgroMargin-LK. Reporting coverage January 2017–September 2026.” Include the official dashboard URL and identify any subsequent transformations.
 
-The source dashboard carries an “All Rights Reserved” notice. No explicit open license for these retail-price tables was found in the reviewed official sources. DCS microdata policies concern licensed/public-use microdata and cannot be treated as a license for these aggregate tables. See [DATA_REUSE_EVIDENCE.md](DATA_REUSE_EVIDENCE.md) for the checked URLs, scope and safe next steps. Publication and public display through the app remain blocked pending confirmation covering the processed CSV, hosted historical charts/forecasts and any data-containing/model artifacts. Attribution alone does not resolve permission.
+The source dashboard carries an “All Rights Reserved” notice. No explicit open license for these retail-price tables was found in the reviewed official sources. DCS microdata policies concern licensed/public-use microdata and cannot be treated as a license for these aggregate tables. See [DATA_REUSE_EVIDENCE.md](DATA_REUSE_EVIDENCE.md) for the reviewed evidence. The release asset and live app are publicly accessible, but applicable permission for the processed CSV, hosted historical charts/forecasts and data-containing/model artifacts has not been independently verified. Attribution alone does not resolve permission.

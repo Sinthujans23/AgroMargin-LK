@@ -4,7 +4,7 @@
 
 The intended public architecture is **Streamlit Community Cloud + one GitHub Release ZIP**. `dataset_mode = "release"` loads the frozen CSV, three existing trained models, calibration and dashboard resources automatically. Visitors then select vegetables without uploading files. There is no DCS startup dependency, paid host, training job, MLflow server or additional service. The original `local`, optional `dcs` and session `upload` modes remain available.
 
-**Current status: technically verified on Linux; publication blocked by unresolved rights.** No `v1.0.0` public release was found by the GitHub API on 2 December 2026 (HTTP 404). No release asset was uploaded by this task. The URLs below are planned exact names, not working download claims. Keep permission false until the applicable dataset redistribution, trained-model distribution and public app display/forecast rights are actually established. See [DATA_REUSE_EVIDENCE.md](DATA_REUSE_EVIDENCE.md) and [MODEL_ARTIFACTS.md](MODEL_ARTIFACTS.md).
+**Current status: the public Streamlit application and v1.0.0 release assets were verified on 5 December 2026.** Release assets include the [processed CSV](https://github.com/Sinthujans23/AgroMargin-LK/releases/download/v1.0.0/vegetable_retail_prices_2017_2026.csv) and [production bundle](https://github.com/Sinthujans23/AgroMargin-LK/releases/download/v1.0.0/production_bundle_cloud.zip). The dataset responded to a byte-range download probe and its SHA-256 matches the local manifest. Public availability does not establish DCS dataset redistribution or public-display permission; that status remains unverified. A 2 December check predates the observed release assets. See [DATA_REUSE_EVIDENCE.md](DATA_REUSE_EVIDENCE.md) and [MODEL_ARTIFACTS.md](MODEL_ARTIFACTS.md).
 
 ### Final files and preparation
 
@@ -141,7 +141,7 @@ The original full CSV-bundle path remains available with `dataset_mode = "local"
 
 Verification on 2 December 2026: the full suite passes **90 tests** (all prior 76 plus 14 regressions); the independent subset passes **56 tests**. Windows and Linux both reconstruct the exact frozen dataset and avoid network access on the second cache read. Linux production inference covers all 24 vegetables and all eight upload pages. A real Chrome test in a source-only checkout uploads both files, visits all eight pages, verifies a separate browser session starts empty, and confirms uploads are not installed into shared CSV/model paths. The original full production archive also passes its checksum/member checks and eight-page smoke test. Models were not retrained, and all 23 protected model/evaluation files plus the frozen CSV retain their original hashes.
 
-**Current gate:** the user reports a Community Cloud instance displaying the missing-artifact/permission message. Its public URL has not been supplied or independently verified. The clean Git checkout lacks five ignored inference files. Data-backed startup remains blocked until applicable public-display/delivery permission and an approved download are confirmed. See [rights evidence](DATA_REUSE_EVIDENCE.md) and [dataset card](DATASET_CARD.md). Do not set the permission flag merely to suppress the error.
+**Historical gate update:** on 2 December 2026, the source-only checkout lacked five ignored inference files and the app URL had not been supplied. On 5 December, https://agromargin-lk.streamlit.app/ returned HTTP 200 in a fresh browser and all eight pages loaded. This later observation verifies the public service, but does not identify how its runtime receives artifacts or establish DCS display/redistribution permission. Keep those facts separate; do not infer authorization from availability. See [rights evidence](DATA_REUSE_EVIDENCE.md) and [dataset card](DATASET_CARD.md).
 
 ## Exact Cloud settings
 
@@ -155,7 +155,7 @@ Verification on 2 December 2026: the full suite passes **90 tests** (all prior 7
 | Dependency file | Repository-root `requirements.txt` |
 | Theme/server configuration | `.streamlit/config.toml` at repository root |
 | MLflow server | Not required; a verified JSON experiment summary is bundled |
-| Public app URL | Existing instance reported by user; URL not supplied or independently verified |
+| Public app URL | https://agromargin-lk.streamlit.app/ — HTTP 200; all eight pages verified 5 Dec 2026 |
 
 The official [deployment guide](https://docs.streamlit.io/deploy/streamlit-community-cloud/deploy-your-app/deploy) supports Python versions receiving security updates and exposes Python selection in Advanced settings. [File organization](https://docs.streamlit.io/deploy/streamlit-community-cloud/deploy-your-app/file-organization) documents the root config location and dependency-file lookup. The old `dashboard/requirements.txt` was removed so it cannot shadow the production root file.
 
@@ -291,7 +291,7 @@ A future approved direct-source implementation must pin/check the source payload
 3. In the existing Community Cloud app settings, confirm repository `Sinthujans23/AgroMargin-LK`, branch `feature/cloud-deployment`, main file `dashboard/app.py` and Python **3.13**. Root `requirements.txt` is authoritative; do not downgrade serialization dependencies.
 4. Open **Settings → Secrets** (or Advanced settings during creation), supply the exact `[deployment]` table, real URL, real checksum and optional private-host read token. Set permission to true only after step 1. Save.
 5. Reboot the app so the cached resource retries provisioning. Check logs for a sanitized download error if access fails; 404 means an incorrect/missing direct asset, 401/403 means host access, and checksum failure means different ZIP bytes. Do not disable verification to fix any of them.
-6. Confirm all eight pages, `2026-09-W4` / `2026-10-W1` period labels, forecasts/intervals/explanations and Data & MLOps integrity. Public-host execution is not verified merely because a clean local or WSL smoke passes. Supply the actual app URL for independent verification.
+6. The public app at https://agromargin-lk.streamlit.app/ was independently opened in a fresh browser on 5 December 2026. HTTP 200 and all eight page headings were verified; screenshots and the check record are under `deliverables/screenshots/deployed_*.png` and `deliverables/evidence/live_deployment_verification.json`. Recheck the live link at marking time because availability can change. Dataset public-display and redistribution rights remain a separate unresolved issue.
 
 ## Manual deployment steps after blockers are resolved
 
