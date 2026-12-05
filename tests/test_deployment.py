@@ -204,14 +204,17 @@ def test_production_dependencies():
     assert pins['scikit-learn'] == '1.9.1'
     assert pins['interpret-core'] == '0.7.8'
     assert pins['ngboost'] == '0.6.1'
-    assert not {'mlflow', 'pytest', 'pywin32', 'interpret', 'shap'} & set(pins)
+    assert pins['shap'] == '0.54.1'
+    assert not {'mlflow', 'pytest', 'pywin32', 'interpret'} & set(pins)
 
 
 def test_production_import_audit():
     allowed = set(sys.stdlib_module_names) | {'numpy', 'pandas', 'scipy', 'joblib', 'streamlit', 'plotly',
-                  'src', 'config', 'forecast_service', 'future_features', 'ebm_explainer', 'inference'}
+                  'shap', 'src', 'config', 'forecast_service', 'future_features', 'ebm_explainer',
+                  'shap_explainer', 'inference'}
     for relative in ['dashboard/app.py', 'src/models/forecast_service.py', 'src/features/future_features.py',
-                     'src/models/inference.py', 'src/explainability/ebm_explainer.py']:
+                     'src/models/inference.py', 'src/explainability/ebm_explainer.py',
+                     'src/explainability/shap_explainer.py']:
         tree = ast.parse((ROOT/relative).read_text(encoding='utf-8-sig'))
         imported = set()
         for node in ast.walk(tree):

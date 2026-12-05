@@ -40,7 +40,7 @@ Primary NGBoost improves MAE by **7.30%** relative to Naive on this test snapsho
 
 ## Explainability and uncertainty
 
-The dashboard provides EBM global term importance, shape functions and local contribution explanations, plus NGBoost permutation sensitivity. Price-scale contributions proportionally allocate EBM log-return effects; they are not causal effects or SHAP values. Correlated inputs limit causal interpretation.
+The dashboard provides EBM global term importance, shape functions and local contribution explanations, NGBoost permutation sensitivity, and an on-demand SHAP tab for the primary NGBoost price forecast. SHAP uses model-agnostic permutation attribution in LKR/kg, with a prior-only training-era reference sample through 2024; it checks that the base value plus feature contributions reconstructs the forecast. The historical global summary uses a small reference-row sample, so it is descriptive rather than a definitive ranking. Correlated lag/rolling inputs can share attribution, and neither SHAP nor EBM explanations are causal.
 
 Empirical standardized-residual calibration uses 2025 validation data, which was also used for model selection: calibration is **not independent**. At the nominal 90% interval, observed test coverage is 94.24% before calibration and 94.47% afterward; mean width increases from 157.61 to 167.20 LKR and interval score from 201.09 to 204.28. Both versions are reported honestly in [the interval results](results/final_evaluation/probabilistic_evaluation.csv). Prediction intervals belong to the separate distribution model, not the blended primary point forecast; they are not guarantees. Price-increase probabilities remain uncalibrated.
 
