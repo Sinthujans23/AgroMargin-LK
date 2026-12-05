@@ -71,9 +71,9 @@ def main():
     branching('forecast_uncertainty',['History -> future_features: 24 prior-only inputs',
         'EBM log return\nblend alpha = 0.50','NGBoost residual\nblend alpha = 0.75',
         'NGBoost Normal\nlog-return distribution','Point prices + separate calibrated intervals / probabilities'])
-    branching('xai_workflow',['Frozen models + valid feature row / validation data',
+    branching('xai_workflow',['Frozen models + valid feature row / historical reference data',
         'EBM native terms\nlocal scores + shapes','Price transformation\nand blending checks',
-        'NGBoost permutation\nMAE sensitivity','Explainable UI: additive evidence and sensitivity, not causality'])
+        'NGBoost permutation\nand model-agnostic SHAP','Explainable UI: distinct model attributions, not causes'])
     flow('mlops_lifecycle',['Frozen metrics\nand configurations','Retrospective MLflow\n9 current-import runs','Release manifest\n13 verified artifacts','Offline PSI / KS\nand missingness','98 tests; hosted CI\n2 jobs passed','CSV release public;\nreuse rights unverified'])
     flow('streamlit_architecture',['app.py\neight dashboard pages','File / checksum /\nversion validation','cache_resource\nForecastService','Prior-only features;\nthree trusted bundles','cache_data forecasts\nand report resources','Plotly views, XAI,\nJSON tracking summary'])
     comparison=pd.read_csv(ROOT/'results/final_evaluation/final_model_comparison.csv').sort_values('MAE')

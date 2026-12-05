@@ -83,7 +83,7 @@ def main():
         '- [x] All eight local and all eight public dashboard pages captured; actual MLflow, feature-drift and GitHub Actions evidence screenshots saved.',
         '- [x] Viva preparation contains 69 implementation-specific questions and answers.',
         '- [x] Dataset card finalized with schema, counts, reproduction, attribution and unverified rights status.',
-        '- [x] All 98 existing tests passed; no failures or skips. Original model/evaluation hashes unchanged.',
+        '- [ ] The recorded 98-test run predates SHAP integration; validate the updated source on CI before claiming current test coverage.',
         '- [x] Public app https://agromargin-lk.streamlit.app/ returned HTTP 200 and all eight page headings loaded in a fresh browser on 5 December 2026.',
         '- [x] Earlier clean Linux evidence confirms 24 forecasts and all eight pages; hosted CI evidence distinguishes two successful jobs and skipped artifact integration.',
         '- [x] Source ZIP excludes data, model binaries, virtual environments, caches, secrets, databases and per-record predictions; CRC and member hashes verified.',

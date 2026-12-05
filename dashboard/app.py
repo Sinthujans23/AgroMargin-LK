@@ -661,10 +661,11 @@ elif page == "Explainable AI":
 
     st.title("Model explainability")
 
-    local, global_tab, ngb_tab = st.tabs([
+    local, global_tab, ngb_tab, shap_tab = st.tabs([
         "Local EBM explanation",
         "Global EBM explanation",
-        "NGBoost sensitivity"
+        "NGBoost sensitivity",
+        "SHAP forecast explanation"
     ])
 
     with local:
@@ -787,6 +788,97 @@ elif page == "Explainable AI":
             "Correlated features limit causal "
             "interpretation."
         )
+
+    with shap_tab:
+
+        st.markdown(
+            "SHAP attributes the NGBoost point forecast across its input "
+            "features. Select a vegetable and calculate an on-demand local "
+            "explanation plus a small historical global summary."
+        )
+        shap_code = select_product("shap_product")
+        shap_forecast = get_forecast(shap_code)
+        selection_key = (
+            id(service),
+            shap_code,
+            shap_forecast["period_index"],
+        )
+
+        if st.button("Calculate SHAP values", key="calculate_shap"):
+            with st.spinner("Calculating SHAP values for the NGBoost forecast…"):
+                try:
+                    st.session_state["shap_result"] = service.explain_shap(
+                        shap_forecast["features"],
+                        global_samples=6,
+                    )
+                    st.session_state["shap_selection"] = selection_key
+                except Exception as error:
+                    st.session_state.pop("shap_result", None)
+                    st.session_state.pop("shap_selection", None)
+                    st.error(
+                        "SHAP explanation could not be calculated: "
+                        + (str(error) if isinstance(error, (ValueError, ImportError)) else type(error).__name__)
+                    )
+
+        explanation = st.session_state.get("shap_result")
+        if explanation is not None and st.session_state.get("shap_selection") == selection_key:
+            metric_a, metric_b, metric_c = st.columns(3)
+            metric_a.metric("SHAP baseline", money(explanation["base_value_lkr"]))
+            metric_b.metric("NGBoost forecast", money(explanation["prediction_lkr"]))
+            metric_c.metric(
+                "Reconstructed forecast",
+                money(explanation["reconstructed_lkr"]),
+            )
+
+            contributions = explanation["local"].head(12).sort_values(
+                "SHAP_Value_LKR"
+            )
+            local_fig = px.bar(
+                contributions,
+                x="SHAP_Value_LKR",
+                y="Feature",
+                orientation="h",
+                color="Direction",
+                color_discrete_map={
+                    "Raises forecast": "#25476D",
+                    "Lowers forecast": "#B45353",
+                    "No change": "#94A3B8",
+                },
+                title="Local SHAP contributions to this forecast",
+                labels={"SHAP_Value_LKR": "SHAP contribution (LKR/kg)"},
+            )
+            chart(local_fig)
+            st.dataframe(
+                explanation["local"].round(4),
+                hide_index=True,
+                width="stretch",
+            )
+
+            global_importance = explanation["global"].head(15).sort_values(
+                "Mean_Absolute_SHAP_LKR"
+            )
+            global_fig = px.bar(
+                global_importance,
+                x="Mean_Absolute_SHAP_LKR",
+                y="Feature",
+                orientation="h",
+                color_discrete_sequence=[BLUE],
+                title="Global SHAP importance on historical reference rows",
+                labels={"Mean_Absolute_SHAP_LKR": "Mean |SHAP| (LKR/kg)"},
+            )
+            chart(global_fig)
+            st.caption(
+                f"Reference: {explanation['background_rows']} prior-only feature rows "
+                f"from the training era; global summary covers "
+                f"{explanation['global_rows_explained']} rows. SHAP contributions "
+                "explain model output; they are not causal effects. Correlated lag "
+                "and rolling features can share or redistribute attribution."
+            )
+        else:
+            st.info(
+                "SHAP runs only when requested because model-agnostic explanations "
+                "require extra model evaluations."
+            )
 
 
 # ------------------------------

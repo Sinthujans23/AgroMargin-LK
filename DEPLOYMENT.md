@@ -6,6 +6,8 @@ The intended public architecture is **Streamlit Community Cloud + one GitHub Rel
 
 **Current status: the public Streamlit application and v1.0.0 release assets were verified on 5 December 2026.** Release assets include the [processed CSV](https://github.com/Sinthujans23/AgroMargin-LK/releases/download/v1.0.0/vegetable_retail_prices_2017_2026.csv) and [production bundle](https://github.com/Sinthujans23/AgroMargin-LK/releases/download/v1.0.0/production_bundle_cloud.zip). The dataset responded to a byte-range download probe and its SHA-256 matches the local manifest. Public availability does not establish DCS dataset redistribution or public-display permission; that status remains unverified. A 2 December check predates the observed release assets. See [DATA_REUSE_EVIDENCE.md](DATA_REUSE_EVIDENCE.md) and [MODEL_ARTIFACTS.md](MODEL_ARTIFACTS.md).
 
+The source now adds on-demand model-agnostic SHAP explanations for NGBoost forecasts. SHAP 0.54.1 is included in the pinned production requirements. The explanation is computed only when a user requests it; it does not alter predictions or serialized model artifacts. The hosted app's 5 December verification predates this source change; the SHAP tab becomes available after the updated branch is deployed.
+
 ### Final files and preparation
 
 [release/v1.0.0.json](release/v1.0.0.json) is the versioned release configuration; [release/v1.0.0.md](release/v1.0.0.md) contains prepared release notes. Prepare the exact local upload set without regenerating experiment metadata, model manifests, models or data:

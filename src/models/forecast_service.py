@@ -32,9 +32,19 @@ from inference import (
 )
 
 from ebm_explainer import explain_prediction
+from shap_explainer import explain_ngboost
 
 
 class ForecastService:
+
+    def explain_shap(self, row, global_samples=6):
+        """Compute on-demand SHAP values for the deployed NGBoost point output."""
+        return explain_ngboost(
+            self.ngboost,
+            row,
+            self.history,
+            global_samples=global_samples,
+        )
 
     def __init__(self, history_bytes=None, model_bytes=None, history_source='session_upload'):
 
