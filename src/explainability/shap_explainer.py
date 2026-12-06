@@ -29,14 +29,32 @@ def _background_rows(history, features, size=24):
     )
     rows = []
     for index, product in enumerate(products[:count]):
-        target_period = int(periods[index % len(periods)])
-        row = build_forecast_features(
-            history,
-            product,
-            target_period=target_period,
-        )
-        rows.append(row.loc[:, features])
+        preferred = int(periods[index % len(periods)])
+        selected = None
+        for distance in range(last_training_period - first_usable_period + 1):
+            candidates = (preferred,) if distance == 0 else (preferred - distance, preferred + distance)
+            for target_period in candidates:
+                if not first_usable_period <= target_period <= last_training_period:
+                    continue
+                try:
+                    selected = build_forecast_features(
+                        history,
+                        product,
+                        target_period=target_period,
+                    )
+                    break
+                except ValueError as error:
+                    if not str(error).startswith('Insufficient recent price history:'):
+                        raise
+            if selected is not None:
+                break
+        if selected is not None:
+            rows.append(selected.loc[:, features])
 
+    if len(rows) < min(8, count):
+        raise ValueError(
+            'Too few valid pre-2025 historical rows to create a SHAP reference sample.'
+        )
     background = pd.concat(rows, ignore_index=True)
     if background.empty or background.isna().all(axis=None):
         raise ValueError('Could not create a usable SHAP reference sample.')
@@ -60,6 +78,21 @@ def explain_ngboost(bundle, row, history, global_samples=6, background_size=24):
     target = row.loc[:, features].reset_index(drop=True)
     background = _background_rows(history, features, size=background_size)
     numeric = [name for name in features if name not in {'product_code', 'category'}]
+    encoded_target = target.copy()
+    encoded_background = background.copy()
+    category_maps = {}
+    for name in ('product_code', 'category'):
+        levels = sorted(
+            set(background[name].astype(str)) | set(target[name].astype(str))
+        )
+        encode = {value: index for index, value in enumerate(levels)}
+        decode = {index: value for value, index in encode.items()}
+        category_maps[name] = decode
+        encoded_target[name] = target[name].astype(str).map(encode).astype(float)
+        encoded_background[name] = background[name].astype(str).map(encode).astype(float)
+    for name in numeric:
+        encoded_target[name] = pd.to_numeric(encoded_target[name], errors='coerce')
+        encoded_background[name] = pd.to_numeric(encoded_background[name], errors='coerce')
 
     def predict_frame(values):
         frame = values.copy() if isinstance(values, pd.DataFrame) else pd.DataFrame(values, columns=features)
@@ -67,20 +100,23 @@ def explain_ngboost(bundle, row, history, global_samples=6, background_size=24):
         for name in numeric:
             frame[name] = pd.to_numeric(frame[name], errors='coerce')
         for name in ('product_code', 'category'):
-            frame[name] = frame[name].astype('string').fillna('Unknown').astype(str)
+            codes = pd.to_numeric(frame[name], errors='raise').round().astype(int)
+            frame[name] = codes.map(category_maps[name])
+            if frame[name].isna().any():
+                raise ValueError('SHAP generated an unknown categorical mask value.')
         return predict_ngboost(bundle, frame)
 
     explainer = shap.PermutationExplainer(
         predict_frame,
-        background,
+        encoded_background,
         feature_names=features,
         seed=42,
     )
     max_evals = 2 * (len(features) + 1)
-    local = explainer(target, max_evals=max_evals)
+    local = explainer(encoded_target, max_evals=max_evals)
     values = np.asarray(local.values, dtype=float).reshape(-1)
     base_value = float(np.asarray(local.base_values).reshape(-1)[0])
-    prediction = float(predict_frame(target)[0])
+    prediction = float(predict_frame(encoded_target)[0])
     reconstructed = base_value + float(values.sum())
     if not np.isclose(reconstructed, prediction, rtol=1e-5, atol=1e-4):
         raise ValueError('SHAP contributions did not reconstruct the NGBoost forecast.')
@@ -99,7 +135,7 @@ def explain_ngboost(bundle, row, history, global_samples=6, background_size=24):
         num=min(global_samples, len(background)),
         dtype=int,
     )
-    reference_rows = background.iloc[sample_indices].reset_index(drop=True)
+    reference_rows = encoded_background.iloc[sample_indices].reset_index(drop=True)
     global_values = explainer(reference_rows, max_evals=max_evals)
     global_table = pd.DataFrame({
         'Feature': features,

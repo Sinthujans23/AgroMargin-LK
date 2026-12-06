@@ -227,11 +227,11 @@ def build_presentation(audit):
             text(slide,7.8,2.5,4.7,.8,'94.47%',38,True,blue)
             text(slide,7.8,3.4,4.7,.6,'calibrated test coverage',21)
             text(slide,7.8,4.15,4.75,1.6,'Uncalibrated: 94.24%\nWidth: 157.61 → 167.20 LKR\nCalibration reused selection data.',20)
-            text(slide,.7,6.35,11.9,.55,'Explanations are associations; wider intervals and overcoverage are not automatic improvements.',18,color=slate)
+            text(slide,.7,6.35,11.9,.55,'Added: on-demand NGBoost SHAP. Explanations describe model output, not causes.',18,color=slate)
         elif index==7:
             image_fit(slide,OUT/'screenshots/deployed_price_forecasting.png',.6,1.52,7.4,5.2)
-            text(slide,8.3,1.7,4.3,.6,'Live deployment verified',23,True,blue)
-            bullets(slide,['98 tests passed locally','9 retrospective runs','13 release artifacts','8 live pages verified','Dataset link verified; rights unresolved'],x=8.25,y=2.6,w=4.2,size=20,gap=.73)
+            text(slide,8.3,1.7,4.3,.6,'SHAP source pushed',23,True,blue)
+            bullets(slide,['CI tests and Linux smoke passed','On-demand NGBoost SHAP added','9 retrospective runs','8 app pages verified before update','Live SHAP rollout not yet confirmed'],x=8.25,y=2.6,w=4.2,size=18,gap=.73)
             text(slide,.65,6.65,7.5,.25,'Live: agromargin-lk.streamlit.app | snapshot 2026-09-W4 → forecast 2026-10-W1.',12,color=slate)
         elif index==8:bullets(slide,s['bullets'],y=1.75,size=25,gap=1.08)
         notes=slide.notes_slide.notes_text_frame
