@@ -74,7 +74,8 @@ class ForecastService:
         self,
         product_code,
         confidence=90,
-        target_period=None
+        target_period=None,
+        history=None
     ):
 
         if confidence not in [80, 90, 95]:
@@ -84,7 +85,7 @@ class ForecastService:
             )
 
         row = build_forecast_features(
-            self.history,
+            self.history if history is None else history,
             product_code,
             target_period
         )
@@ -192,3 +193,41 @@ class ForecastService:
             "explanation": explanation,
             "features": row
         }
+
+    def forecast_until(self, product_code, end_period, confidence=90):
+        """Recursively forecast each reporting slot through end_period.
+
+        Each NGBoost point forecast is treated as the next observed price when
+        constructing later lag and rolling features. Returned interval bounds
+        are one-step conditional intervals; they do not include accumulated
+        multi-step forecast error.
+        """
+        end_period = int(end_period)
+        latest_period = int(self.history["period_index"].max())
+        if end_period <= latest_period:
+            raise ValueError("end_period must be after the latest historical period")
+
+        working_history = self.history.copy()
+        forecasts = []
+        for period in range(latest_period + 1, end_period + 1):
+            result = self.forecast(
+                product_code,
+                confidence=confidence,
+                target_period=period,
+                history=working_history,
+            )
+            forecasts.append(result)
+            synthetic = {
+                "product_code": product_code,
+                "period_index": period,
+                "reporting_period": result["reporting_period"],
+                "retail_price_lkr": result["ngboost_prediction"],
+            }
+            for column in ("commodity", "category", "unit"):
+                if column in working_history.columns:
+                    synthetic[column] = result["features"][column].iloc[0]
+            working_history = pd.concat(
+                [working_history, pd.DataFrame([synthetic])],
+                ignore_index=True,
+            )
+        return forecasts

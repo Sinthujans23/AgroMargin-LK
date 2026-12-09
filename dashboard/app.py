@@ -265,6 +265,23 @@ def cached_forecast(code, confidence=90):
     return cached_public_forecast(code, confidence)
 
 
+@st.cache_data(show_spinner="Building recursive forecasts…")
+def cached_public_recursive_forecast(code, confidence, end_period):
+    return service.forecast_until(code, end_period, confidence=confidence)
+
+
+def cached_recursive_forecast(code, confidence, end_period):
+    if upload_demo:
+        cache = st.session_state.setdefault('_demo_recursive_forecasts', {})
+        key = (code, confidence, int(end_period))
+        if key not in cache:
+            cache[key] = service.forecast_until(
+                code, end_period, confidence=confidence
+            )
+        return copy.deepcopy(cache[key])
+    return cached_public_recursive_forecast(code, confidence, int(end_period))
+
+
 def forecast_table():
 
     rows = []
@@ -399,16 +416,32 @@ elif page == "Price Forecasting":
             index=1
         )
 
-    result = get_forecast(
-        code,
-        confidence
+    december_period = (latest_period // 48) * 48 + 47
+    end_options = list(range(latest_period + 1, december_period + 1))
+    if not end_options:
+        end_options = list(range(latest_period + 1, latest_period + 5))
+    forecast_end = st.selectbox(
+        "Forecast through",
+        options=end_options,
+        index=len(end_options) - 1,
+        format_func=period_label,
     )
+    forecast_path = cached_recursive_forecast(
+        code, confidence, forecast_end
+    )
+    result = forecast_path[-1]
 
     st.caption(
-        f"Forecast period: "
+        f"Recursive forecast: {period_label(latest_period + 1)} through "
         f"{result['reporting_period']}"
     )
-    st.caption(f'Based on the dataset ending {period_label(latest_period)}; this is a historical snapshot forecast.')
+    st.caption(
+        f"Based on the dataset ending {period_label(latest_period)}. "
+        "After the first step, each NGBoost point forecast is fed into the "
+        "next step as if it were an observed price. Forecast error can accumulate. "
+        "Displayed intervals are conditional one-step intervals and do not capture "
+        "that accumulated error. This is not live pricing."
+    )
 
     a, b, c, d = st.columns(4)
 
@@ -464,13 +497,13 @@ elif page == "Price Forecasting":
         )
     )
 
-    target = result["period_index"]
+    targets = [item["period_index"] for item in forecast_path]
 
     fig.add_trace(
         go.Scatter(
-            x=[target],
-            y=[result["ngboost_prediction"]],
-            mode="markers",
+            x=targets,
+            y=[item["ngboost_prediction"] for item in forecast_path],
+            mode="lines+markers",
             name="NGBoost point forecast",
             marker=dict(
                 size=12,
@@ -480,35 +513,51 @@ elif page == "Price Forecasting":
         )
     )
 
-    median = result["probabilistic_median"]
+    medians = [item["probabilistic_median"] for item in forecast_path]
 
     fig.add_trace(
         go.Scatter(
-            x=[target],
-            y=[median],
-            mode="markers",
+            x=targets,
+            y=medians,
+            mode="lines+markers",
             name="Probabilistic median",
             marker=dict(
                 size=10,
                 color="#64748B"
             ),
-            error_y=dict(
-                type="data",
-                symmetric=False,
-                array=[
-                    result["upper_bound"] - median
-                ],
-                arrayminus=[
-                    median - result["lower_bound"]
-                ],
-                thickness=2
-            )
+            customdata=[
+                [item["lower_bound"], item["upper_bound"], item["reporting_period"]]
+                for item in forecast_path
+            ],
+            error_y=dict(type="data", symmetric=False,
+                         array=[item["upper_bound"] - item["probabilistic_median"] for item in forecast_path],
+                         arrayminus=[item["probabilistic_median"] - item["lower_bound"] for item in forecast_path],
+                         thickness=1),
+            hovertemplate="%{customdata[2]}<br>Median LKR %{y:.2f}<br>Interval LKR %{customdata[0]:.2f}–%{customdata[1]:.2f}<extra></extra>",
         )
+    )
+
+    forecast_frame = pd.DataFrame([{
+        "Reporting period": item["reporting_period"],
+        "NGBoost forecast (LKR/kg)": item["ngboost_prediction"],
+        "EBM forecast (LKR/kg)": item["ebm_prediction"],
+        f"{confidence}% lower bound": item["lower_bound"],
+        "Probabilistic median (LKR/kg)": item["probabilistic_median"],
+        f"{confidence}% upper bound": item["upper_bound"],
+        "Increase probability (%)": item["increase_probability"],
+    } for item in forecast_path])
+    st.subheader("Recursive forecast by reporting period")
+    st.dataframe(forecast_frame.round(2), hide_index=True, use_container_width=True)
+    st.download_button(
+        "Download recursive forecast CSV",
+        forecast_frame.to_csv(index=False).encode("utf-8"),
+        file_name=f"{code}_recursive_forecast_{period_label(forecast_end)}.csv",
+        mime="text/csv",
     )
 
     tick_values = list(
         selected["period_index"].iloc[::8]
-    ) + [target]
+    ) + targets
 
     fig.update_xaxes(
         tickmode="array",
@@ -524,6 +573,8 @@ elif page == "Price Forecasting":
     )
 
     chart(fig)
+
+    median = result["probabilistic_median"]
 
     st.subheader(
         f"{confidence}% prediction interval"
