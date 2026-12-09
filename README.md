@@ -59,7 +59,7 @@ python -m venv .venv-production
 
 A clean clone opens the session-upload demonstration; supply the original frozen CSV and trusted model-only ZIP as described in [DEPLOYMENT.md](DEPLOYMENT.md). It never invents replacement data. Upload inputs and forecasts stay in that user's session; approved automatic-source inputs use a separate verified cache. All model bytes/dependency pins are checked before trusted deserialization. Root `requirements.txt` has eleven pinned direct runtime dependencies, including CloudPickle for serialization and JSON5 for optional source extraction; training, development, CI and MLflow requirements are separate. `requirements-original-windows.txt` retains the earlier full environment for reference. Optional scientific dependencies required transitively by NGBoost are retained by the resolver.
 
-Latest observed period: **2026-09-W4**. Snapshot forecast period: **2026-10-W1**. This is **not live December 2026 pricing**.
+Latest observed period: **2026-09-W4**. The dashboard can now recursively forecast from **2026-10-W1 through a selected period, defaulting to 2026-12-W4**. After the first step, each NGBoost point prediction is inserted as the next period's assumed price for lag and rolling features. These are model-generated estimates, not observed prices or live December pricing. The displayed probabilistic intervals are conditional one-step intervals; accumulated multi-step forecast error is not propagated into them.
 
 ## MLOps lifecycle
 
